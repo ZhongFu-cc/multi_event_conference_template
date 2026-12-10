@@ -18,6 +18,7 @@ import com.alibaba.excel.read.listener.ReadListener;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
@@ -28,8 +29,10 @@ import tw.com.conference.convert.LegacyMemberConvert;
 import tw.com.conference.mapper.LegacyMemberMapper;
 import tw.com.conference.pojo.VO.ImportResultVO;
 import tw.com.conference.pojo.entity.LegacyMember;
+import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.excelPojo.LegacyMemberExcel;
 import tw.com.conference.service.LegacyMemberService;
+import tw.com.conference.utils.CountryUtil;
 
 /**
  * <p>
@@ -103,12 +106,42 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 	}
 
 	@Override
-	public void markMigrated(Long legacyMemberId, Long memberId) {
+	public int linkToMember(Member member) {
+		String idCard = StringUtils.trimToNull(member.getIdCard());
+		String email = StringUtils.trimToNull(member.getEmail());
+
+		// 本國人以 身分證字號 為主要帳號，外國人以 E-Mail 為主要帳號
+		boolean national = CountryUtil.isNational(member.getCountry());
+		SFunction<LegacyMember, String> primaryColumn = national ? LegacyMember::getIdCard : LegacyMember::getEmail;
+		SFunction<LegacyMember, String> secondaryColumn = national ? LegacyMember::getEmail : LegacyMember::getIdCard;
+		String primaryValue = national ? idCard : email;
+		String secondaryValue = national ? email : idCard;
+
+		if (primaryValue == null && secondaryValue == null) {
+			return 0;
+		}
+
+		// 條件: 主要帳號相同，或 (另一欄位相同 且 往年資料的主要帳號欄位為空)
 		LambdaUpdateWrapper<LegacyMember> wrapper = new LambdaUpdateWrapper<>();
-		wrapper.eq(LegacyMember::getLegacyMemberId, legacyMemberId)
-				.set(LegacyMember::getMigratedMemberId, memberId)
+		wrapper.isNull(LegacyMember::getMigratedMemberId).and(w -> {
+			if (primaryValue != null) {
+				w.eq(primaryColumn, primaryValue);
+			}
+			if (secondaryValue != null) {
+				if (primaryValue != null) {
+					w.or();
+				}
+				w.nested(s -> s.eq(secondaryColumn, secondaryValue)
+						.and(blank -> blank.isNull(primaryColumn).or().eq(primaryColumn, "")));
+			}
+		}).set(LegacyMember::getMigratedMemberId, member.getMemberId())
 				.set(LegacyMember::getMigratedAt, LocalDateTime.now());
-		baseMapper.update(wrapper);
+
+		int count = baseMapper.update(wrapper);
+		if (count > 0) {
+			log.info("新會員已連結往年報名資料, memberId={}, 筆數={}", member.getMemberId(), count);
+		}
+		return count;
 	}
 
 	@Override

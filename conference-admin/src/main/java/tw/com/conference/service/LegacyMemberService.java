@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import jakarta.servlet.http.HttpServletResponse;
 import tw.com.conference.pojo.VO.ImportResultVO;
 import tw.com.conference.pojo.entity.LegacyMember;
+import tw.com.conference.pojo.entity.Member;
 
 /**
  * <p>
@@ -57,12 +58,14 @@ public interface LegacyMemberService extends IService<LegacyMember> {
 	LegacyMember findUnmigratedByEmail(String email);
 
 	/**
-	 * 標記往年報名者已轉為正式會員
+	 * 將今年新註冊的會員，連結到他「尚未轉換」的往年資料 (所有年份一次標記為已轉換)<br>
+	 * 比對以主要帳號為準：本國人為 身分證字號，外國人為 E-Mail<br>
+	 * 另一個欄位只用來補找「主要帳號欄位為空」的往年資料，避免誤標到別人的資料
 	 *
-	 * @param legacyMemberId
-	 * @param memberId
+	 * @param member 已新增完成的會員
+	 * @return 被標記為已轉換的筆數
 	 */
-	void markMigrated(Long legacyMemberId, Long memberId);
+	int linkToMember(Member member);
 
 	/**
 	 * 匯入往年報名者Excel，同一年份中 身分證字號 或 E-Mail 已存在的資料會略過

@@ -24,7 +24,6 @@ import tw.com.conference.pojo.DTO.LegacyMemberActivateDTO;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddMemberDTO;
 import tw.com.conference.pojo.VO.LegacyMemberActivateVO;
 import tw.com.conference.pojo.entity.LegacyMember;
-import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
 import tw.com.conference.service.AsyncService;
 import tw.com.conference.service.LegacyMemberService;
@@ -191,14 +190,10 @@ public class LegacyMemberManager {
 		addMemberDTO.setIdCard(legacyMember.getIdCard());
 		addMemberDTO.setEmail(legacyMember.getEmail());
 
-		// 4.走一般註冊流程 (重複註冊檢查、標籤分組、寄送註冊成功信、回傳登入token)
+		// 4.走一般註冊流程 (重複註冊檢查、連結並標記所有年份的往年資料、標籤分組、寄送註冊成功信、回傳登入token)
 		SaTokenInfo tokenInfo = memberRegistrationManager.addMember(addMemberDTO);
 
-		// 5.標記往年資料已轉換
-		Member member = memberService.findMemberByEmail(legacyMember.getEmail());
-		legacyMemberService.markMigrated(legacyMember.getLegacyMemberId(), member.getMemberId());
-
-		// 6.作廢連結
+		// 5.作廢連結
 		redissonClient.getBucket(TOKEN_KEY_PREFIX + activateDTO.getToken()).delete();
 		redissonClient.getBucket(CURRENT_TOKEN_KEY_PREFIX + legacyMember.getLegacyMemberId()).delete();
 

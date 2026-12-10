@@ -13,6 +13,7 @@ import tw.com.conference.pojo.DTO.addEntityDTO.AddMemberDTO;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
 import tw.com.conference.service.AsyncService;
+import tw.com.conference.service.LegacyMemberService;
 import tw.com.conference.service.MemberService;
 import tw.com.conference.service.MemberTagService;
 import tw.com.conference.service.MemberTypeService;
@@ -34,6 +35,7 @@ public class MemberRegistrationManager {
 	private final NotificationService notificationService;
 	private final AsyncService asyncService;
 	private final RegistrationEventManager registrationEventManager;
+	private final LegacyMemberService legacyMemberService;
 
 	/**
 	 * 註冊功能,新增網站會員<br>
@@ -47,6 +49,9 @@ public class MemberRegistrationManager {
 
 		// 1.新增會員
 		Member member = memberService.addMember(addMemberDTO);
+
+		// 有往年報名資料的話，直接連結到此會員 (不打斷註冊，以這次填寫的資料為準)
+		legacyMemberService.linkToMember(member);
 
 		// 拿到會員身分
 		MemberType memberType = memberTypeService.get(addMemberDTO.getMemberTypeId());
@@ -83,6 +88,9 @@ public class MemberRegistrationManager {
 
 		// 1.判斷Email是否被註冊，如果沒有新增會員
 		Member member = memberService.addMemberForAdmin(addMemberForAdminDTO);
+
+		// 有往年報名資料的話，直接連結到此會員
+		legacyMemberService.linkToMember(member);
 
 		// 拿到會員身分
 		MemberType memberType = memberTypeService.get(addMemberForAdminDTO.getMemberTypeId());
