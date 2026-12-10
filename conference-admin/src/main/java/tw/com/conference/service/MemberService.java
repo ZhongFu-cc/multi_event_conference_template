@@ -72,6 +72,22 @@ public interface MemberService extends IService<Member> {
 	Member getMemberByEmail(String email);
 
 	/**
+	 * 根據身分證字號查詢會員，不判斷國籍
+	 *
+	 * @param idCard
+	 * @return 找不到時返回 null
+	 */
+	Member findMemberByIdCard(String idCard);
+
+	/**
+	 * 根據email查詢會員，不判斷國籍
+	 *
+	 * @param email
+	 * @return 找不到時返回 null
+	 */
+	Member findMemberByEmail(String email);
+
+	/**
 	 * 透過 團體代碼 和 團體角色, 獲得符合的members
 	 * 
 	 * @param groupCode

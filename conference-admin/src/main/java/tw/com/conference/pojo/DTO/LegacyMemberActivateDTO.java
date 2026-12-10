@@ -1,0 +1,84 @@
+package tw.com.conference.pojo.DTO;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import lombok.Data;
+
+/**
+ * 往年報名者 設定密碼並完成註冊<br>
+ * 身分證字號 與 E-Mail 一律沿用往年資料，不開放修改
+ */
+@Data
+public class LegacyMemberActivateDTO {
+
+	@NotBlank
+	@Schema(description = "信件連結中的 token")
+	private String token;
+
+	@NotBlank
+	@Schema(description = "新密碼")
+	private String password;
+
+	@NotNull
+	@Schema(description = "今年要報名的會員身分ID，需為前台開放的身分 (GET /member-type/frontend)")
+	private Long memberTypeId;
+
+	@Schema(description = "頭銜 - 前墜詞")
+	private String title;
+
+	@Schema(description = "中文姓名，外國人非必填，台灣人必填")
+	private String chineseName;
+
+	@NotBlank
+	@Schema(description = "名字, 華人的名在後  , 外國人的名在前")
+	private String firstName;
+
+	@NotBlank
+	@Schema(description = "姓氏, 華人的姓氏在前, 外國人的姓氏在後")
+	private String lastName;
+
+	@NotBlank
+	@Schema(description = "國家")
+	private String country;
+
+	@Schema(description = "匯款帳號-後五碼  台灣會員使用")
+	private String remitAccountLast5;
+
+	@Schema(description = "會員資格的身份補充")
+	private String categoryExtra;
+
+	@NotBlank
+	@Schema(description = "單位(所屬的機構)")
+	private String affiliation;
+
+	@NotBlank
+	@Schema(description = "職稱")
+	private String jobTitle;
+
+	@NotBlank
+	@Schema(description = "電話號碼,這邊要使用 國碼-號碼")
+	private String phone;
+
+	@Schema(description = "收據抬頭")
+	private String receipt;
+
+	@Schema(description = "統一編號")
+	@Pattern(regexp = "^$|^\\d{8}$", message = "統一編號必須為8位數字")
+	private String taxId;
+
+	@Schema(description = "學會會員編號")
+	private String organizationNumber;
+
+	@Schema(description = "專業證照號碼(例如醫師證、中醫師證、護理師證)")
+	private String professionalNumber;
+
+	@NotBlank
+	@Schema(description = "餐食調查，填寫葷 或 素")
+	private String food;
+
+	@Schema(description = "飲食禁忌")
+	private String foodTaboo;
+
+}

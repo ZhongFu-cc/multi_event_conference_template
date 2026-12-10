@@ -20,6 +20,7 @@ public class MemberAuthManager {
 	private final MemberService memberService;
 	private final NotificationService notificationService;
 	private final AsyncService asyncService;
+	private final LegacyMemberManager legacyMemberManager;
 
 	/**
 	 * 會員登入 - Email & Password
@@ -42,22 +43,32 @@ public class MemberAuthManager {
 	}
 	
 	/**
-	 * 「外國人」登入 - Email & Password 綁定國籍「非」台灣 
-	 * 
+	 * 「外國人」登入 - Email & Password 綁定國籍「非」台灣 <br>
+	 * 1.先看 member 表是否有此 Email，有就驗證密碼<br>
+	 * 2.member 表沒有，改比對往年報名者，比對成功就寄送設定密碼連結 (拋出 LegacyMemberFoundException)
+	 *
 	 * @param memberLoginDTO
 	 * @return
 	 */
 	public SaTokenInfo foreignLogin(MemberLoginDTO memberLoginDTO) {
+		if (memberService.findMemberByEmail(memberLoginDTO.getAccount()) == null) {
+			legacyMemberManager.checkLegacyByEmail(memberLoginDTO.getAccount());
+		}
 		return memberService.foreignLogin(memberLoginDTO);
 	}
-	
+
 	/**
-	 * 「本國人」登入 - IdCard & Password 綁定國籍 台灣 
-	 * 
+	 * 「本國人」登入 - IdCard & Password 綁定國籍 台灣 <br>
+	 * 1.先看 member 表是否有此身分證字號，有就驗證密碼<br>
+	 * 2.member 表沒有，改比對往年報名者，比對成功就寄送設定密碼連結 (拋出 LegacyMemberFoundException)
+	 *
 	 * @param memberLoginDTO
 	 * @return
 	 */
 	public SaTokenInfo localLogin(MemberLoginDTO memberLoginDTO) {
+		if (memberService.findMemberByIdCard(memberLoginDTO.getAccount()) == null) {
+			legacyMemberManager.checkLegacyByIdCard(memberLoginDTO.getAccount());
+		}
 		return memberService.localLogin(memberLoginDTO);
 	}
 	

@@ -76,8 +76,17 @@ public class AttendeeExcel {
 	@ExcelProperty("資格的補充")
 	private String categoryExtra;
 
-	@ExcelProperty("收據抬頭統編")
+	@ExcelProperty("收據抬頭")
 	private String receipt;
+
+	@ExcelProperty("統一編號")
+	private String taxId;
+
+	@ExcelProperty("學會會員編號")
+	private String organizationNumber;
+
+	@ExcelProperty("專業證照號碼")
+	private String professionalNumber;
 
 	@ExcelProperty("餐食調查")
 	private String food;

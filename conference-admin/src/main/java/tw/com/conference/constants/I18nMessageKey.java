@@ -48,6 +48,9 @@ public class I18nMessageKey {
 	        public static final String EMAIL_REGISTERED = "registration.auth.email-registered";
 	        public static final String ID_CARD_REGISTERED = "registration.auth.id_card-registered";
 	        public static final String WRONG_ACCOUNT = "registration.auth.wrong-account";
+	        public static final String LEGACY_MEMBER_FOUND = "registration.auth.legacy-member-found";
+	        public static final String LEGACY_TOKEN_INVALID = "registration.auth.legacy-token-invalid";
+	        public static final String LEGACY_MEMBER_TYPE_INVALID = "registration.auth.legacy-member-type-invalid";
 
 	    }
 

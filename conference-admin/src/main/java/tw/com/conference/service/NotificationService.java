@@ -32,6 +32,16 @@ public interface NotificationService {
 	 * @return
 	 */
 	EmailBodyContent generateRetrieveContent(String password);
+
+	/**
+	 * 生成 往年報名者「設定密碼並完成註冊」 的通知信件內容
+	 *
+	 * @param name          收件人稱呼
+	 * @param activateLink  設定密碼連結
+	 * @param expireMinutes 連結有效分鐘數
+	 * @return
+	 */
+	EmailBodyContent generateLegacyActivationContent(String name, String activateLink, long expireMinutes);
 	
 
 	/**

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Set your password</title>
+</head>
+<body>
+    <table>
+        <tr>
+            <td style="font-size:1.5rem;">Welcome back to [[${conferenceName}]]</td>
+        </tr>
+        <tr>
+            <td>Dear [[${name}]],</td>
+        </tr>
+        <tr>
+            <td>We found your registration information from a previous year. Please click the link below to set your password and complete this year's registration.</td>
+        </tr>
+        <tr>
+            <td style="padding:12px 0;">
+                <a th:href="${activateLink}" style="font-weight:bold;">Set password and complete registration</a>
+            </td>
+        </tr>
+        <tr>
+            <td>If the link above does not work, copy and paste this URL into your browser:<br>[[${activateLink}]]</td>
+        </tr>
+        <tr>
+            <td>This link is valid for [[${expireMinutes}]] minutes and can only be used once.</td>
+        </tr>
+        <tr>
+            <td>If you did not try to log in, please ignore this email.</td>
+        </tr>
+        <tr>
+            <td><strong>This is an automated email. Please do not reply directly to this message.</strong></td>
+        </tr>
+        <tr>
+            <td>For any inquiries, please contact [[${replyTo}]]</td>
+        </tr>
+        <tr>
+            <td>Generated on: [[${updateTime}]]</td>
+        </tr>
+        <tr>
+            <td>© [[${currentYear}]] [[${conferenceName}]]. All rights reserved.</td>
+        </tr>
+    </table>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>設定密碼</title>
+</head>
+
+<body>
+    <table>
+        <tr>
+            <td style="font-size:1.5rem;">歡迎再次參加 [[${conferenceName}]]</td>
+        </tr>
+        <tr>
+            <td>[[${name}]] 您好，</td>
+        </tr>
+        <tr>
+            <td>我們找到您往年的報名資料，請點擊下方連結設定密碼，並完成今年的會員註冊。</td>
+        </tr>
+        <tr>
+            <td style="padding:12px 0;">
+                <a th:href="${activateLink}" style="font-weight:bold;">設定密碼並完成註冊</a>
+            </td>
+        </tr>
+        <tr>
+            <td>若上方連結無法點擊，請將以下網址複製到瀏覽器開啟：<br>[[${activateLink}]]</td>
+        </tr>
+        <tr>
+            <td>此連結於 [[${expireMinutes}]] 分鐘內有效，且僅能使用一次。</td>
+        </tr>
+        <tr>
+            <td>如果您沒有嘗試登入，請忽略此電子郵件。</td>
+        </tr>
+        <tr>
+            <td><strong>這是一封自動化電子郵件。請勿直接回覆此訊息。</strong></td>
+        </tr>
+        <tr>
+            <td>如有任何詢問，請聯繫 [[${replyTo}]] </td>
+        </tr>
+        <tr>
+            <td>生成於：[[${updateTime}]]</td>
+        </tr>
+        <tr>
+            <td>© [[${currentYear}]] [[${conferenceName}]]。版權所有。</td>
+        </tr>
+    </table>
+</body>
+
+</html>

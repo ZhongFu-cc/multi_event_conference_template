@@ -51,8 +51,17 @@ public class MemberVO {
 	@Schema(description = "電話號碼")
 	private String phone;
 
-	@Schema(description = "收據抬頭統編")
+	@Schema(description = "收據抬頭")
 	private String receipt;
+
+	@Schema(description = "統一編號")
+	private String taxId;
+
+	@Schema(description = "學會會員編號")
+	private String organizationNumber;
+
+	@Schema(description = "專業證照號碼(例如醫師證、中醫師證、護理師證)")
+	private String professionalNumber;
 
 	@Schema(description = "餐食調查，填寫葷 或 素")
 	private String food;

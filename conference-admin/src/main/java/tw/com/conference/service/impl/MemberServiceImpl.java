@@ -142,6 +142,26 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
 	}
 
 	@Override
+	public Member findMemberByIdCard(String idCard) {
+		if (StringUtils.isBlank(idCard)) {
+			return null;
+		}
+		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
+		memberQueryWrapper.eq(Member::getIdCard, idCard.trim()).last("LIMIT 1");
+		return baseMapper.selectOne(memberQueryWrapper);
+	}
+
+	@Override
+	public Member findMemberByEmail(String email) {
+		if (StringUtils.isBlank(email)) {
+			return null;
+		}
+		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
+		memberQueryWrapper.eq(Member::getEmail, email.trim()).last("LIMIT 1");
+		return baseMapper.selectOne(memberQueryWrapper);
+	}
+
+	@Override
 	public List<Member> getMembersByGroupCodeAndRole(String groupCode, String groupRole) {
 		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
 		memberQueryWrapper.eq(Member::getGroupCode, groupCode).eq(Member::getGroupRole, groupRole);
