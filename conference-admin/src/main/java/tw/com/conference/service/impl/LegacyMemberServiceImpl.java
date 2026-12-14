@@ -169,8 +169,9 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 					legacyMember.setIdCard(StringUtils.trimToNull(legacyMember.getIdCard()));
 					legacyMember.setEmail(StringUtils.trimToNull(legacyMember.getEmail()));
 
-					if (legacyMember.getIdCard() == null && legacyMember.getEmail() == null) {
-						throw new IllegalArgumentException("身分證字號 與 E-Mail 至少需填寫一項");
+					// E-Mail 必填，否則登入比對到往年資料時無法寄出設定密碼信件
+					if (legacyMember.getEmail() == null) {
+						throw new IllegalArgumentException("E-Mail 為必填");
 					}
 
 					String idCardKey = legacyMember.getIdCard() == null ? null

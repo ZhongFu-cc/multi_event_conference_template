@@ -51,6 +51,7 @@ public class I18nMessageKey {
 	        public static final String LEGACY_MEMBER_FOUND = "registration.auth.legacy-member-found";
 	        public static final String LEGACY_TOKEN_INVALID = "registration.auth.legacy-token-invalid";
 	        public static final String LEGACY_MEMBER_TYPE_INVALID = "registration.auth.legacy-member-type-invalid";
+	        public static final String LEGACY_EMAIL_MISSING = "registration.auth.legacy-email-missing";
 
 	    }
 

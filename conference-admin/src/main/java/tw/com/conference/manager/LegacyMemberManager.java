@@ -18,6 +18,7 @@ import tw.com.conference.convert.LegacyMemberConvert;
 import tw.com.conference.enums.UsageContextEnum;
 import tw.com.conference.exception.LegacyMemberActivateException;
 import tw.com.conference.exception.LegacyMemberFoundException;
+import tw.com.conference.exception.RegisteredAlreadyExistsException;
 import tw.com.conference.helper.MessageHelper;
 import tw.com.conference.pojo.DTO.EmailBodyContent;
 import tw.com.conference.pojo.DTO.LegacyMemberActivateDTO;
@@ -99,20 +100,30 @@ public class LegacyMemberManager {
 
 	private void handleLegacy(LegacyMember legacyMember) {
 
-		// 1.沒有往年資料，或往年資料沒有信箱無法寄信，視同查無帳號
-		if (legacyMember == null || StringUtils.isBlank(legacyMember.getEmail())) {
+		// 1.沒有往年資料，視同查無帳號
+		if (legacyMember == null) {
 			return;
 		}
 
-		// 2.往年的 E-Mail 或 身分證字號 今年已被註冊，開通時一定會重複，不走往年流程
-		if (memberService.findMemberByEmail(legacyMember.getEmail()) != null
-				|| memberService.findMemberByIdCard(legacyMember.getIdCard()) != null) {
-			return;
+		// 2.往年資料沒有信箱，無法寄出設定密碼信件 (匯入時已要求必填，此處為防禦)
+		if (StringUtils.isBlank(legacyMember.getEmail())) {
+			throw new LegacyMemberActivateException(
+					messageHelper.get(I18nMessageKey.Registration.Auth.LEGACY_EMAIL_MISSING));
+		}
+
+		// 3.往年的 E-Mail 或 身分證字號 今年已被註冊，開通時一定會重複，直接告知
+		if (memberService.findMemberByEmail(legacyMember.getEmail()) != null) {
+			throw new RegisteredAlreadyExistsException(
+					messageHelper.get(I18nMessageKey.Registration.Auth.EMAIL_REGISTERED));
+		}
+		if (memberService.findMemberByIdCard(legacyMember.getIdCard()) != null) {
+			throw new RegisteredAlreadyExistsException(
+					messageHelper.get(I18nMessageKey.Registration.Auth.ID_CARD_REGISTERED));
 		}
 
 		String maskedEmail = maskEmail(legacyMember.getEmail());
 
-		// 3.冷卻時間內不重寄，但仍告知前端已寄出
+		// 4.冷卻時間內不重寄，但仍告知前端已寄出
 		RBucket<String> throttle = redissonClient.getBucket(THROTTLE_KEY_PREFIX + legacyMember.getLegacyMemberId());
 		if (throttle.trySet("1", RESEND_INTERVAL_SECONDS, TimeUnit.SECONDS)) {
 			this.sendActivationLink(legacyMember);

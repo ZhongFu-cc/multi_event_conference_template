@@ -68,7 +68,7 @@ public class LegacyMemberController {
 
 	@PostMapping("import-excel")
 	@Operation(summary = "匯入往年報名者Excel", description = "格式請參考 GET /legacy-member/download-template<br>"
-			+ "身分證字號 與 E-Mail 至少需填一項；同一年份中 身分證字號 或 E-Mail 已存在的資料會略過並列在失敗清單")
+			+ "E-Mail 必填；同一年份中 身分證字號 或 E-Mail 已存在的資料會略過並列在失敗清單")
 	@Parameters({
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@SaCheckRole("super-admin")
