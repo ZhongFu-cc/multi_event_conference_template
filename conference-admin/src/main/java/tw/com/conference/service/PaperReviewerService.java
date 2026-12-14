@@ -69,6 +69,17 @@ public interface PaperReviewerService extends IService<PaperReviewer> {
 	 * @return
 	 */
 	IPage<PaperReviewer> getReviewerPage(Page<PaperReviewer> page);
+
+	/**
+	 * 根據條件查詢審稿者 分頁對象
+	 *
+	 * @param page
+	 * @param queryText   模糊查詢 姓名、信箱、電話、帳號、稿件類別
+	 * @param reviewerIds 限制的審稿者ID範圍, 為 null 時不限制
+	 * @return
+	 */
+	IPage<PaperReviewer> getReviewerPageByQuery(Page<PaperReviewer> page, String queryText,
+			Collection<Long> reviewerIds);
 	
 	/**
 	 * 拿到 主鍵 和 對象 的映射對象

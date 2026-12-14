@@ -14,6 +14,12 @@
             <if test="reviewStage != null and reviewStage != ''">
                 AND t.review_stage = #{reviewStage}
             </if>
+            <if test="reviewerIds != null and reviewerIds.size() > 0">
+                AND t.paper_reviewer_id IN
+                <foreach collection="reviewerIds" item="reviewerId" open="(" separator="," close=")">
+                    #{reviewerId}
+                </foreach>
+            </if>
         GROUP BY t.paper_reviewer_id, t.reviewer_email, t.reviewer_name,
         t.review_stage ORDER BY t.review_stage ASC, t.paper_reviewer_id ASC 
     </select>

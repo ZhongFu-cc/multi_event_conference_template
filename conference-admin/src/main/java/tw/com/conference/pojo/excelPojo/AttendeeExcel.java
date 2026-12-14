@@ -103,4 +103,7 @@ public class AttendeeExcel {
 	@ExcelProperty(value = "簽到QRCode")
 	private byte[] QRcodeImage;
 
+	@ExcelProperty("持有標籤")
+	private String tagNames;
+
 }

@@ -84,13 +84,15 @@ public class AttendeeServiceImpl extends ServiceImpl<AttendeeMapper, Attendee> i
 	}
 
 	@Override
-	public IPage<Attendee> getAttendeePageByMemberList(Page<Attendee> page, Collection<Member> memberList) {
+	public IPage<Attendee> getAttendeePageByMemberList(Page<Attendee> page, Collection<Member> memberList,
+			Collection<Long> attendeeIds) {
 		Set<Long> memberIdSet = memberList.stream().map(Member::getMemberId).collect(Collectors.toSet());
-		if (memberIdSet.isEmpty()) {
+		if (memberIdSet.isEmpty() || (attendeeIds != null && attendeeIds.isEmpty())) {
 			return new Page<Attendee>(page.getCurrent(), page.getSize());
 		}
 		LambdaQueryWrapper<Attendee> attendeeWrapper = new LambdaQueryWrapper<>();
-		attendeeWrapper.in(Attendee::getMemberId, memberIdSet);
+		attendeeWrapper.in(Attendee::getMemberId, memberIdSet)
+				.in(attendeeIds != null, Attendee::getAttendeeId, attendeeIds);
 		return baseMapper.selectPage(page, attendeeWrapper);
 	}
 

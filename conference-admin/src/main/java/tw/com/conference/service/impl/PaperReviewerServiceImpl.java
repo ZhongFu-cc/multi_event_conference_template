@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -91,6 +92,25 @@ public class PaperReviewerServiceImpl extends ServiceImpl<PaperReviewerMapper, P
 	@Override
 	public IPage<PaperReviewer> getReviewerPage(Page<PaperReviewer> page) {
 		return baseMapper.selectPage(page, null);
+	}
+
+	@Override
+	public IPage<PaperReviewer> getReviewerPageByQuery(Page<PaperReviewer> page, String queryText,
+			Collection<Long> reviewerIds) {
+		LambdaQueryWrapper<PaperReviewer> paperReviewerWrapper = new LambdaQueryWrapper<>();
+		paperReviewerWrapper.in(reviewerIds != null, PaperReviewer::getPaperReviewerId, reviewerIds)
+				// 當 queryText 不為空字串、空格字串、Null 時才加入篩選條件
+				.and(StringUtils.isNotBlank(queryText),
+						wrapper -> wrapper.like(PaperReviewer::getName, queryText)
+								.or()
+								.like(PaperReviewer::getEmail, queryText)
+								.or()
+								.like(PaperReviewer::getPhone, queryText)
+								.or()
+								.like(PaperReviewer::getAccount, queryText)
+								.or()
+								.like(PaperReviewer::getAbsTypeList, queryText));
+		return baseMapper.selectPage(page, paperReviewerWrapper);
 	}
 
 	@Override

@@ -180,9 +180,9 @@ public class PaperAndPaperReviewerServiceImpl extends ServiceImpl<PaperAndPaperR
 
 	@Override
 	public IPage<ReviewerScoreStatsVO> getReviewerScoreStatsVOPage(IPage<ReviewerScoreStatsVO> pageable,
-			String reviewStage) {
+			String reviewStage, Collection<Long> reviewerIds) {
 
-		return baseMapper.getReviewerScoreStatsPage(pageable, reviewStage);
+		return baseMapper.getReviewerScoreStatsPage(pageable, reviewStage, reviewerIds);
 
 	}
 

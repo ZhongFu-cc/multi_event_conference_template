@@ -81,5 +81,8 @@ public class MemberExcel {
 
 	@ExcelProperty("該活動費用")
 	private BigDecimal registrationFee;
-	
+
+	@ExcelProperty("持有標籤")
+	private String tagNames;
+
 }

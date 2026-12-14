@@ -86,4 +86,7 @@ public class MemberExcelRaw {
 	@Schema(description = "註冊費金額")
 	private BigDecimal registrationFee;
 
+	@Schema(description = "持有標籤,以逗號分隔")
+	private String tagNames;
+
 }

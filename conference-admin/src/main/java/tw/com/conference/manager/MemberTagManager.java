@@ -20,6 +20,7 @@ import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.enums.OrderStatusEnum;
 import tw.com.conference.pojo.VO.MemberTagVO;
 import tw.com.conference.pojo.entity.Member;
+import tw.com.conference.pojo.entity.MemberTag;
 import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.service.AttendeeEventService;
 import tw.com.conference.service.MemberService;
@@ -74,28 +75,44 @@ public class MemberTagManager {
 	 * @param queryText
 	 * @param eventId   選填; 有帶時只列出報名此活動的會員，並填入該活動的繳費狀態
 	 * @param isPaid    選填; 需搭配 eventId, null 為不限
+	 * @param tagIds    選填; 持有其中任一標籤的會員
 	 * @return
 	 */
 	public IPage<MemberTagVO> getMemberTagVOByQuery(Page<Member> page, String queryText, Long eventId,
-			CommonStatusEnum isPaid) {
+			CommonStatusEnum isPaid, List<Long> tagIds) {
 
 		// 初始化返回對象
 		IPage<MemberTagVO> voPage = new Page<>(page.getCurrent(), page.getSize());
 
-		// 初始化,符合活動 + 繳費狀態 條件的memberIds
-		List<Long> memberIdsByEvent = Collections.emptyList();
+		// 初始化,符合 活動 + 繳費狀態 + 標籤 條件的memberIds, null 代表不限制
+		Set<Long> memberIdsByFilter = null;
 
 		// 1.有指定活動時，先抽出報名此活動且符合繳費狀態的會員
 		if (eventId != null) {
-			memberIdsByEvent = attendeeEventService.findMemberIdsByEventAndPaid(eventId, isPaid);
-			// 1-1 沒有任何符合的會員,直接返回空VO
-			if (memberIdsByEvent.isEmpty()) {
-				return voPage;
+			memberIdsByFilter = new HashSet<>(attendeeEventService.findMemberIdsByEventAndPaid(eventId, isPaid));
+		}
+
+		// 2.有指定標籤時，抽出持有任一標籤的會員，並與活動條件取交集
+		if (tagIds != null && !tagIds.isEmpty()) {
+			Set<Long> memberIdsByTag = memberTagService.getMemberTagByTagIds(tagIds)
+					.stream()
+					.map(MemberTag::getMemberId)
+					.collect(Collectors.toSet());
+			if (memberIdsByFilter == null) {
+				memberIdsByFilter = memberIdsByTag;
+			} else {
+				memberIdsByFilter.retainAll(memberIdsByTag);
 			}
 		}
 
-		// 2.放入條件,找到符合的Member 分頁對象，如果沒有會員成返回空對象
-		IPage<Member> memberPage = memberService.getMemberPageByQuery(page, queryText, memberIdsByEvent);
+		// 2-1 有篩選條件但沒有任何符合的會員,直接返回空VO
+		if (memberIdsByFilter != null && memberIdsByFilter.isEmpty()) {
+			return voPage;
+		}
+
+		// 3.放入條件,找到符合的Member 分頁對象，如果沒有會員成返回空對象
+		IPage<Member> memberPage = memberService.getMemberPageByQuery(page, queryText,
+				memberIdsByFilter == null ? Collections.emptySet() : memberIdsByFilter);
 		if (memberPage.getRecords().isEmpty()) {
 			return voPage;
 		}

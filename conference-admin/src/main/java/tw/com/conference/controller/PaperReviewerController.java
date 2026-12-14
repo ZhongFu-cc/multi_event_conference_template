@@ -89,9 +89,12 @@ public class PaperReviewerController {
 	@Parameters({
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@SaCheckRole("super-admin")
-	public R<IPage<PaperReviewerVO>> getPaperReviewerPage(@RequestParam Integer page, @RequestParam Integer size) {
+	public R<IPage<PaperReviewerVO>> getPaperReviewerPage(@RequestParam Integer page, @RequestParam Integer size,
+			@RequestParam(required = false) @Schema(description = "模糊查詢 姓名、信箱、電話、帳號、稿件類別") String queryText,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=paper-reviewer)，持有任一標籤即符合") List<Long> tagIds) {
 		Page<PaperReviewer> pageable = new Page<PaperReviewer>(page, size);
-		IPage<PaperReviewerVO> paperReviewerVOPage = reviewerManager.getPaperReviewerVOPage(pageable);
+		IPage<PaperReviewerVO> paperReviewerVOPage = reviewerManager.getPaperReviewerVOPage(pageable, queryText,
+				tagIds);
 		return R.ok(paperReviewerVOPage);
 	}
 
@@ -144,11 +147,12 @@ public class PaperReviewerController {
 	@SaCheckRole("super-admin")
 	public R<IPage<ReviewerScoreStatsVO>> getReviewerScoreStatsPage(@RequestParam Integer page,
 			@RequestParam Integer size,
-			@RequestParam(required = false) @Schema(description = "不傳則預設一、二階段的資料都顯示，first_review 或者 second_review") String reviewStage) {
+			@RequestParam(required = false) @Schema(description = "不傳則預設一、二階段的資料都顯示，first_review 或者 second_review") String reviewStage,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=paper-reviewer)，持有任一標籤的審稿委員即符合") List<Long> tagIds) {
 		Page<ReviewerScoreStatsVO> pageable = new Page<ReviewerScoreStatsVO>(page, size);
 
 		IPage<ReviewerScoreStatsVO> reviewerScoreStatsVOPage = reviewerManager.getReviewerScoreStatsVOPage(pageable,
-				reviewStage);
+				reviewStage, tagIds);
 
 		return R.ok(reviewerScoreStatsVOPage);
 	}

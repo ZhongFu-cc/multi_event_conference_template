@@ -1,7 +1,10 @@
 package tw.com.conference.pojo.VO;
 
+import java.util.List;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import tw.com.conference.pojo.entity.Tag;
 
 @Data
 public class ReviewerScoreStatsVO {
@@ -23,4 +26,7 @@ public class ReviewerScoreStatsVO {
 
 	@Schema(description = "評審 已 審核稿件數量")
 	private int completedReviewCount;
+
+	@Schema(description = "審稿人持有的標籤")
+	private List<Tag> tagList;
 }

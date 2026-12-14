@@ -98,4 +98,7 @@ public class CheckinRecordExcel {
 	@ExcelProperty("備註")
 	private String remark;
 
+	@ExcelProperty("持有標籤")
+	private String tagNames;
+
 }

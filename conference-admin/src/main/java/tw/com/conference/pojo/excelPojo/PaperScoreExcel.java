@@ -91,4 +91,7 @@ public class PaperScoreExcel {
 	@ExcelProperty("報告時間")
 	private String reportTime;
 
+	@ExcelProperty("持有標籤")
+	private String tagNames;
+
 }

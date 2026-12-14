@@ -31,12 +31,15 @@ import tw.com.conference.enums.ReviewStageEnum;
 import tw.com.conference.pojo.entity.Paper;
 import tw.com.conference.pojo.entity.PaperAndPaperReviewer;
 import tw.com.conference.pojo.entity.PaperFileUpload;
+import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.pojo.excelPojo.PaperScoreExcel;
 import tw.com.conference.service.AttendeeEventService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.PaperAndPaperReviewerService;
 import tw.com.conference.service.PaperFileUploadService;
 import tw.com.conference.service.PaperService;
+import tw.com.conference.service.PaperTagService;
+import tw.com.conference.utils.TagNameUtil;
 import tw.com.conference.utils.S3Util;
 
 /**
@@ -54,6 +57,7 @@ public class PaperDownloadManager {
 	private final EventService eventService;
 	private final AttendeeEventService attendeeEventService;
 	private final PaperService paperService;
+	private final PaperTagService paperTagService;
 	private final PaperFileUploadService paperFileUploadService;
 	private final PaperAndPaperReviewerService paperAndPaperReviewerService;
 	private final PaperConvert paperConvert;
@@ -95,10 +99,14 @@ public class PaperDownloadManager {
 		Map<Long, CommonStatusEnum> paidMapByMemberId = attendeeEventService
 				.getPaidMapByEventAndMemberIds(eventService.getMain().getEventId(), memberIds);
 
+		// 5-1 拿到paperId 與 持有標籤 的映射
+		Map<Long, List<Tag>> tagsByPaperId = paperTagService.getTagsMapByPaperId(paperList);
+
 		// 6.開始遍歷並組裝成Excel對象
 		List<PaperScoreExcel> excelData = paperList.stream().map(paper -> {
 
 			PaperScoreExcel paperScoreExcel = paperConvert.entityToExcel(paper);
+			paperScoreExcel.setTagNames(TagNameUtil.joinNames(tagsByPaperId.get(paper.getPaperId())));
 
 			// 透過paperId, 獲得他有的所有關聯 (評審 和 分數)
 			List<PaperAndPaperReviewer> list = paperReviewersMap.getOrDefault(paper.getPaperId(),

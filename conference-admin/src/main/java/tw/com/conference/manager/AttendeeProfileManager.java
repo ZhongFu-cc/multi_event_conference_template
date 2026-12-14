@@ -38,12 +38,14 @@ import tw.com.conference.pojo.VO.ImportResultVO;
 import tw.com.conference.pojo.entity.Attendee;
 import tw.com.conference.pojo.entity.AttendeeEvent;
 import tw.com.conference.pojo.entity.Member;
+import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.pojo.excelPojo.AttendeeExcel;
 import tw.com.conference.pojo.excelPojo.AttendeeUpdateExcel;
 import tw.com.conference.service.AsyncService;
 import tw.com.conference.exception.CheckinRecordException;
 import tw.com.conference.service.AttendeeEventService;
 import tw.com.conference.service.AttendeeService;
+import tw.com.conference.service.AttendeeTagService;
 import tw.com.conference.service.CheckinRecordService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.MemberService;
@@ -51,6 +53,7 @@ import tw.com.conference.service.MemberTagService;
 import tw.com.conference.service.NotificationService;
 import tw.com.conference.service.TagService;
 import tw.com.conference.utils.QrcodeUtil;
+import tw.com.conference.utils.TagNameUtil;
 
 /**
  * AttendeeProfileManager，處理與會者個人資料相關的管理
@@ -70,6 +73,7 @@ public class AttendeeProfileManager {
 	private final MemberService memberService;
 	private final MemberTagService memberTagService;
 	private final AttendeeService attendeeService;
+	private final AttendeeTagService attendeeTagService;
 	private final AttendeeEventService attendeeEventService;
 	private final AttendeeConvert attendeeConvert;
 	private final EventService eventService;
@@ -268,6 +272,9 @@ public class AttendeeProfileManager {
 		// 3.高效獲取所有attendee
 		List<Attendee> attendeeList = attendeeService.getAttendeesEfficiently();
 
+		// 3-1 獲取與會者持有的標籤
+		Map<Long, List<Tag>> tagsByAttendeeId = attendeeTagService.getTagMapByAttendeeId(attendeeList);
+
 		// 4.資料轉換成Excel
 		List<AttendeeExcel> excelData = attendeeList.stream().map(attendee -> {
 
@@ -281,6 +288,7 @@ public class AttendeeProfileManager {
 					.getLastCheckinRecordByAttendeeId(attendee.getAttendeeId());
 			attendeeExcel.setFirstCheckinTime(checkinInfoBO.getCheckinTime());
 			attendeeExcel.setLastCheckoutTime(checkinInfoBO.getCheckoutTime());
+			attendeeExcel.setTagNames(TagNameUtil.joinNames(tagsByAttendeeId.get(attendee.getAttendeeId())));
 
 			// 4-3匯出專屬簽到/退 QRcode
 			try {

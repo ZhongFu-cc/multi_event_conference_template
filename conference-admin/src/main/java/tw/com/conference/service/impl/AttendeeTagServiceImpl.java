@@ -136,6 +136,11 @@ public class AttendeeTagServiceImpl extends ServiceImpl<AttendeeTagMapper, Atten
 		// 3. 收集所有 tagId，獲取map中所有value,兩層List(Collection<List<Long>>)要拆開
 		Set<Long> allTagIds = attendeeIdToTagIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
 
+		// 沒有任何關聯時直接返回，避免以空集合批量查詢
+		if (allTagIds.isEmpty()) {
+			return Collections.emptyMap();
+		}
+
 		// 4. 批量查詢所有 Tag，並組成映射關係tagId:Tag
 		Map<Long, Tag> tagMap = tagMapper.selectBatchIds(allTagIds)
 				.stream()

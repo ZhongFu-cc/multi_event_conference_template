@@ -134,9 +134,11 @@ public interface PaperAndPaperReviewerService extends IService<PaperAndPaperRevi
 	 * 
 	 * @param pageable    稿件 和 審稿人的評分關係
 	 * @param reviewStage 審稿階段
+	 * @param reviewerIds 限制的審稿人ID範圍, null 或空集合為不限制
 	 * @return
 	 */
-	IPage<ReviewerScoreStatsVO> getReviewerScoreStatsVOPage(IPage<ReviewerScoreStatsVO> pageable, String reviewStage);
+	IPage<ReviewerScoreStatsVO> getReviewerScoreStatsVOPage(IPage<ReviewerScoreStatsVO> pageable, String reviewStage,
+			Collection<Long> reviewerIds);
 
 
 	/**

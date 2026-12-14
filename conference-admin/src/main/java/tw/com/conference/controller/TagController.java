@@ -55,9 +55,10 @@ public class TagController {
 	}
 
 	@GetMapping
-	@Operation(summary = "查詢所有標籤")
-	public R<List<Tag>> getAllTag() {
-		List<Tag> tagList = tagService.getTagList();
+	@Operation(summary = "查詢所有標籤，帶 tagType 時只回傳該類別(可作為各列表的標籤篩選選項)")
+	public R<List<Tag>> getAllTag(@RequestParam(required = false) String tagType) {
+		List<Tag> tagList = (tagType == null || tagType.isBlank()) ? tagService.getTagList()
+				: tagService.getTagListByType(tagType);
 		return R.ok(tagList);
 	}
 

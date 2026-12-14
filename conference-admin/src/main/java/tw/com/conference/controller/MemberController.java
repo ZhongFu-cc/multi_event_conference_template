@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletResponse;
@@ -490,13 +491,15 @@ public class MemberController {
 	@GetMapping("tag/pagination")
 	public R<IPage<MemberTagVO>> getMemberTagVOsByQuery(@RequestParam Integer page, @RequestParam Integer size,
 			@RequestParam(required = false) String queryText, @RequestParam(required = false) Long eventId,
-			@RequestParam(required = false) Integer isPaid) {
+			@RequestParam(required = false) Integer isPaid,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=member)，持有任一標籤即符合") List<Long> tagIds) {
 
 		Page<Member> pageInfo = new Page<>(page, size);
 		IPage<MemberTagVO> memberList;
 
 		// eventId 有帶時，才會依該活動的繳費狀態篩選並填入 status
-		memberList = memberTagManager.getMemberTagVOByQuery(pageInfo, queryText, eventId, toStatusEnum(isPaid));
+		memberList = memberTagManager.getMemberTagVOByQuery(pageInfo, queryText, eventId, toStatusEnum(isPaid),
+				tagIds);
 
 		return R.ok(memberList);
 	}
