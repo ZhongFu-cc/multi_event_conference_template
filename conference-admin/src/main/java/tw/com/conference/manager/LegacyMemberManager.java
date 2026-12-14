@@ -104,8 +104,9 @@ public class LegacyMemberManager {
 			return;
 		}
 
-		// 2.往年信箱今年已被註冊，代表此人已是今年會員 (只是用了不同帳號)，不走往年流程
-		if (memberService.findMemberByEmail(legacyMember.getEmail()) != null) {
+		// 2.往年的 E-Mail 或 身分證字號 今年已被註冊，開通時一定會重複，不走往年流程
+		if (memberService.findMemberByEmail(legacyMember.getEmail()) != null
+				|| memberService.findMemberByIdCard(legacyMember.getIdCard()) != null) {
 			return;
 		}
 

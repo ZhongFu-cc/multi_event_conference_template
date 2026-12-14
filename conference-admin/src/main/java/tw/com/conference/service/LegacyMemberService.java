@@ -50,7 +50,8 @@ public interface LegacyMemberService extends IService<LegacyMember> {
 	LegacyMember findUnmigratedByIdCard(String idCard);
 
 	/**
-	 * 以E-Mail，查找「尚未轉為正式會員」的往年報名者，有多筆時取年份最新的一筆
+	 * 以E-Mail，查找「尚未轉為正式會員」的「外國籍」往年報名者，有多筆時取年份最新的一筆<br>
+	 * 本國籍的主帳號為身分證字號，不以E-Mail比對
 	 *
 	 * @param email
 	 * @return 找不到時返回 null
@@ -58,14 +59,23 @@ public interface LegacyMemberService extends IService<LegacyMember> {
 	LegacyMember findUnmigratedByEmail(String email);
 
 	/**
-	 * 將今年新註冊的會員，連結到他「尚未轉換」的往年資料 (所有年份一次標記為已轉換)<br>
-	 * 比對以主要帳號為準：本國人為 身分證字號，外國人為 E-Mail<br>
-	 * 另一個欄位只用來補找「主要帳號欄位為空」的往年資料，避免誤標到別人的資料
+	 * 查找可能屬於此會員、且「尚未轉換」的往年資料 (所有年份)<br>
+	 * 只用主帳號比對，主帳號依會員國籍決定：本國人為 身分證字號，外國人為 E-Mail<br>
+	 * 不檢查 member 表衝突，由呼叫端處理
 	 *
 	 * @param member 已新增完成的會員
-	 * @return 被標記為已轉換的筆數
+	 * @return 找不到時返回空列表
 	 */
-	int linkToMember(Member member);
+	List<LegacyMember> findUnmigratedForMember(Member member);
+
+	/**
+	 * 將指定的往年資料標記為已轉為正式會員，已轉換過的資料不會被覆蓋
+	 *
+	 * @param legacyMemberIds
+	 * @param memberId
+	 * @return 被標記的筆數
+	 */
+	int markMigrated(List<Long> legacyMemberIds, Long memberId);
 
 	/**
 	 * 匯入往年報名者Excel，同一年份中 身分證字號 或 E-Mail 已存在的資料會略過

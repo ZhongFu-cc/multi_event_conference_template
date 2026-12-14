@@ -1,15 +1,20 @@
 package tw.com.conference.manager;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import cn.dev33.satoken.stp.SaTokenInfo;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import tw.com.conference.helper.TagAssignmentHelper;
 import tw.com.conference.pojo.DTO.AddMemberForAdminDTO;
 import tw.com.conference.pojo.DTO.EmailBodyContent;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddMemberDTO;
+import tw.com.conference.pojo.entity.LegacyMember;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
 import tw.com.conference.service.AsyncService;
@@ -20,6 +25,7 @@ import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.NotificationService;
 import tw.com.conference.service.TagService;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MemberRegistrationManager {
@@ -51,7 +57,7 @@ public class MemberRegistrationManager {
 		Member member = memberService.addMember(addMemberDTO);
 
 		// 有往年報名資料的話，直接連結到此會員 (不打斷註冊，以這次填寫的資料為準)
-		legacyMemberService.linkToMember(member);
+		this.linkLegacyMember(member);
 
 		// 拿到會員身分
 		MemberType memberType = memberTypeService.get(addMemberDTO.getMemberTypeId());
@@ -90,7 +96,7 @@ public class MemberRegistrationManager {
 		Member member = memberService.addMemberForAdmin(addMemberForAdminDTO);
 
 		// 有往年報名資料的話，直接連結到此會員
-		legacyMemberService.linkToMember(member);
+		this.linkLegacyMember(member);
 
 		// 拿到會員身分
 		MemberType memberType = memberTypeService.get(addMemberForAdminDTO.getMemberTypeId());
@@ -107,6 +113,39 @@ public class MemberRegistrationManager {
 		// 4.免費報名管理員指定的活動 (產生 0 元已付款訂單、報名紀錄，並成為與會者)
 		registrationEventManager.freeRegistration(member, addMemberForAdminDTO.getEventIds());
 
+	}
+
+	/**
+	 * 將往年資料連結到剛註冊的會員 (所有年份一次標記為已轉換)<br>
+	 * 往年資料的 E-Mail 或 身分證字號 若已屬於「其他」正式會員，代表資料有衝突，該筆不連結
+	 *
+	 * @param member 已新增完成的會員
+	 */
+	private void linkLegacyMember(Member member) {
+
+		List<Long> legacyMemberIds = new ArrayList<>();
+
+		for (LegacyMember legacyMember : legacyMemberService.findUnmigratedForMember(member)) {
+			if (this.belongsToOtherMember(memberService.findMemberByEmail(legacyMember.getEmail()), member)
+					|| this.belongsToOtherMember(memberService.findMemberByIdCard(legacyMember.getIdCard()), member)) {
+				log.warn("往年資料與其他正式會員衝突，略過連結, legacyMemberId={}, memberId={}",
+						legacyMember.getLegacyMemberId(), member.getMemberId());
+				continue;
+			}
+			legacyMemberIds.add(legacyMember.getLegacyMemberId());
+		}
+
+		int count = legacyMemberService.markMigrated(legacyMemberIds, member.getMemberId());
+		if (count > 0) {
+			log.info("新會員已連結往年報名資料, memberId={}, 筆數={}", member.getMemberId(), count);
+		}
+	}
+
+	/**
+	 * 查到的會員存在，且不是自己
+	 */
+	private boolean belongsToOtherMember(Member found, Member self) {
+		return found != null && !found.getMemberId().equals(self.getMemberId());
 	}
 
 }

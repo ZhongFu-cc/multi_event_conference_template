@@ -89,9 +89,17 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 		if (StringUtils.isBlank(email)) {
 			return null;
 		}
+		// E-Mail 只是外國人的主帳號，本國籍的往年資料不以 E-Mail 比對 (國籍需經 CountryUtil 正規化，故在程式中過濾)
 		LambdaQueryWrapper<LegacyMember> wrapper = new LambdaQueryWrapper<>();
-		wrapper.eq(LegacyMember::getEmail, email.trim());
-		return this.findLatestUnmigrated(wrapper);
+		wrapper.eq(LegacyMember::getEmail, email.trim())
+				.isNull(LegacyMember::getMigratedMemberId)
+				.orderByDesc(LegacyMember::getSourceYear)
+				.orderByDesc(LegacyMember::getLegacyMemberId);
+		return baseMapper.selectList(wrapper)
+				.stream()
+				.filter(legacyMember -> !CountryUtil.isNational(legacyMember.getCountry()))
+				.findFirst()
+				.orElse(null);
 	}
 
 	/**
@@ -106,42 +114,32 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 	}
 
 	@Override
-	public int linkToMember(Member member) {
-		String idCard = StringUtils.trimToNull(member.getIdCard());
-		String email = StringUtils.trimToNull(member.getEmail());
-
-		// 本國人以 身分證字號 為主要帳號，外國人以 E-Mail 為主要帳號
+	public List<LegacyMember> findUnmigratedForMember(Member member) {
+		// 主帳號依國籍決定：本國人為 身分證字號，外國人為 E-Mail；只用主帳號比對，不以另一欄位補找
 		boolean national = CountryUtil.isNational(member.getCountry());
 		SFunction<LegacyMember, String> primaryColumn = national ? LegacyMember::getIdCard : LegacyMember::getEmail;
-		SFunction<LegacyMember, String> secondaryColumn = national ? LegacyMember::getEmail : LegacyMember::getIdCard;
-		String primaryValue = national ? idCard : email;
-		String secondaryValue = national ? email : idCard;
+		String primaryValue = StringUtils.trimToNull(national ? member.getIdCard() : member.getEmail());
 
-		if (primaryValue == null && secondaryValue == null) {
+		if (primaryValue == null) {
+			return new ArrayList<>();
+		}
+
+		LambdaQueryWrapper<LegacyMember> wrapper = new LambdaQueryWrapper<>();
+		wrapper.isNull(LegacyMember::getMigratedMemberId).eq(primaryColumn, primaryValue);
+		return baseMapper.selectList(wrapper);
+	}
+
+	@Override
+	public int markMigrated(List<Long> legacyMemberIds, Long memberId) {
+		if (legacyMemberIds == null || legacyMemberIds.isEmpty()) {
 			return 0;
 		}
-
-		// 條件: 主要帳號相同，或 (另一欄位相同 且 往年資料的主要帳號欄位為空)
 		LambdaUpdateWrapper<LegacyMember> wrapper = new LambdaUpdateWrapper<>();
-		wrapper.isNull(LegacyMember::getMigratedMemberId).and(w -> {
-			if (primaryValue != null) {
-				w.eq(primaryColumn, primaryValue);
-			}
-			if (secondaryValue != null) {
-				if (primaryValue != null) {
-					w.or();
-				}
-				w.nested(s -> s.eq(secondaryColumn, secondaryValue)
-						.and(blank -> blank.isNull(primaryColumn).or().eq(primaryColumn, "")));
-			}
-		}).set(LegacyMember::getMigratedMemberId, member.getMemberId())
+		wrapper.in(LegacyMember::getLegacyMemberId, legacyMemberIds)
+				.isNull(LegacyMember::getMigratedMemberId)
+				.set(LegacyMember::getMigratedMemberId, memberId)
 				.set(LegacyMember::getMigratedAt, LocalDateTime.now());
-
-		int count = baseMapper.update(wrapper);
-		if (count > 0) {
-			log.info("新會員已連結往年報名資料, memberId={}, 筆數={}", member.getMemberId(), count);
-		}
-		return count;
+		return baseMapper.update(wrapper);
 	}
 
 	@Override
