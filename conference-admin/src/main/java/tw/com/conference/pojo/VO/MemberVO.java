@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.pojo.BO.MemberEventStatusBO;
 
 @Data
@@ -11,6 +12,12 @@ public class MemberVO {
 	
 	@Schema(description = "會員ID")
 	private Long memberId;
+
+	@Schema(description = "會員類別ID")
+	private Long memberTypeId;
+
+	@Schema(description = "會員身分審核狀態 approved:通過或不需審核, pending:待審核(不可報名活動), rejected:不通過(已改為其他身分)")
+	private MemberReviewStatusEnum reviewStatus;
 
 	@Schema(description = "同時作為護照號碼 和 台灣身分證字號使用")
 	private String idCard;

@@ -44,6 +44,7 @@ import tw.com.conference.manager.MemberAuthManager;
 import tw.com.conference.manager.MemberManager;
 import tw.com.conference.manager.MemberOrderManager;
 import tw.com.conference.manager.MemberRegistrationManager;
+import tw.com.conference.manager.MemberReviewManager;
 import tw.com.conference.manager.MemberTagManager;
 import tw.com.conference.pojo.DTO.AddMemberForAdminDTO;
 import tw.com.conference.pojo.DTO.ForgetPwdDTO;
@@ -52,6 +53,7 @@ import tw.com.conference.pojo.DTO.LegacyMemberActivateDTO;
 import tw.com.conference.pojo.DTO.MemberEmailLogin;
 import tw.com.conference.pojo.DTO.MemberIdCardLogin;
 import tw.com.conference.pojo.DTO.MemberLoginDTO;
+import tw.com.conference.pojo.DTO.ReviewMemberDTO;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddMemberDTO;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddTagToMemberDTO;
 import tw.com.conference.pojo.DTO.putEntityDTO.PutMemberDTO;
@@ -89,6 +91,7 @@ public class MemberController {
 	private final MemberAuthManager memberAuthManager;
 	private final MemberTagManager memberTagManager;
 	private final MemberManager memberManager;
+	private final MemberReviewManager memberReviewManager;
 
 	@GetMapping("/captcha")
 	@Operation(summary = "獲取驗證碼")
@@ -193,7 +196,8 @@ public class MemberController {
 	}
 
 	@PostMapping
-	@Operation(summary = "新增單一會員，也就是註冊功能")
+	@Operation(summary = "新增單一會員，也就是註冊功能", description = "所選身分需審核、且身分證字號不在學會名單內時，註冊後為待審核<br>"
+			+ "審核狀態請看 GET /member/owner 的 reviewStatus，pending 時不可報名活動")
 	public R<SaTokenInfo> saveMember(@RequestBody @Valid AddMemberDTO addMemberDTO) throws RegistrationInfoException {
 		// 透過key 獲取redis中的驗證碼
 		String redisCode = redissonClient.<String>getBucket(addMemberDTO.getVerificationKey()).get();
@@ -306,6 +310,27 @@ public class MemberController {
 		memberManager.deleteMemberList(ids);
 		return R.ok();
 
+	}
+
+	/** 以下與會員身分審核有關 */
+	@GetMapping("review/pending")
+	@Parameters({
+			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
+	@SaCheckRole("super-admin")
+	@Operation(summary = "查詢待審核身分的會員(分頁)", description = "queryText 可模糊查詢 姓名 / 身分證字號 / E-Mail / 電話")
+	public R<IPage<MemberVO>> getPendingMemberPage(@RequestParam Integer page, @RequestParam Integer size,
+			@RequestParam(required = false) String queryText) {
+		return R.ok(memberReviewManager.getPendingMemberPage(new Page<Member>(page, size), queryText));
+	}
+
+	@PutMapping("review")
+	@Parameters({
+			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
+	@SaCheckRole("super-admin")
+	@Operation(summary = "審核會員身分", description = "通過則維持原身分；不通過時 memberTypeId 必填，會員改為該身分<br>" + "審核完成後會員即可報名活動")
+	public R<Void> reviewMember(@RequestBody @Valid ReviewMemberDTO reviewMemberDTO) {
+		memberReviewManager.review(reviewMemberDTO);
+		return R.ok();
 	}
 
 	/** 以下與會員登入有關 */

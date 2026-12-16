@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 
 /**
  * <p>
@@ -36,6 +37,10 @@ public class Member implements Serializable {
 	@Schema(description = "會員類別ID")
 	@TableField("member_type_id")
 	private Long memberTypeId;
+
+	@Schema(description = "會員身分審核狀態，pending 時不可報名活動")
+	@TableField("review_status")
+	private MemberReviewStatusEnum reviewStatus;
 
 	@Schema(description = "同時作為護照號碼 和 台灣身分證字號使用")
 	@TableField("id_card")

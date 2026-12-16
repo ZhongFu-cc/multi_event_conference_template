@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import tw.com.conference.constants.I18nMessageKey;
 import tw.com.conference.constants.OrderConstants;
 import tw.com.conference.enums.CommonStatusEnum;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.enums.OrderStatusEnum;
 import tw.com.conference.enums.RegistrationGroupRoleEnum;
 import tw.com.conference.enums.RegistrationGroupStatusEnum;
@@ -497,6 +498,12 @@ public class RegistrationGroupManager {
 			if (attendeeEventService.getByMemberAndEvent(member.getMemberId(), eventId) != null) {
 				throw new RegistrationGroupException(messageHelper.get(
 						I18nMessageKey.Registration.Group.MEMBER_ALREADY_REGISTERED, (Object) this.displayName(member)));
+			}
+
+			// 待審核的成員身分未定，團體金額也無法確定
+			if (MemberReviewStatusEnum.PENDING.equals(member.getReviewStatus())) {
+				throw new RegistrationGroupException(messageHelper.get(
+						I18nMessageKey.Registration.Group.MEMBER_PENDING_REVIEW, (Object) this.displayName(member)));
 			}
 
 			MemberType memberType = memberTypeById.computeIfAbsent(member.getMemberTypeId(), memberTypeService::get);

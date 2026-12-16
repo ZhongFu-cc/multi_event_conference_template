@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import cn.dev33.satoken.stp.SaTokenInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tw.com.conference.enums.CommonStatusEnum;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.helper.TagAssignmentHelper;
 import tw.com.conference.pojo.DTO.AddMemberForAdminDTO;
 import tw.com.conference.pojo.DTO.EmailBodyContent;
@@ -23,6 +25,7 @@ import tw.com.conference.service.MemberService;
 import tw.com.conference.service.MemberTagService;
 import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.NotificationService;
+import tw.com.conference.service.SocietyMemberService;
 import tw.com.conference.service.TagService;
 
 @Slf4j
@@ -42,10 +45,12 @@ public class MemberRegistrationManager {
 	private final AsyncService asyncService;
 	private final RegistrationEventManager registrationEventManager;
 	private final LegacyMemberService legacyMemberService;
+	private final SocietyMemberService societyMemberService;
 
 	/**
 	 * 註冊功能,新增網站會員<br>
-	 * 註冊本身不產生訂單，會員之後再自行選擇活動報名 (見 {@link RegistrationEventManager})
+	 * 註冊本身不產生訂單，會員之後再自行選擇活動報名 (見 {@link RegistrationEventManager})<br>
+	 * 選擇需審核的身分、但不在學會名單內時，仍可註冊與登入，但審核完成前不可報名活動
 	 *
 	 * @param addMemberDTO
 	 * @return
@@ -53,23 +58,27 @@ public class MemberRegistrationManager {
 	@Transactional
 	public SaTokenInfo addMember(AddMemberDTO addMemberDTO) {
 
-		// 1.新增會員
-		Member member = memberService.addMember(addMemberDTO);
+		// 拿到會員身分
+		MemberType memberType = memberTypeService.get(addMemberDTO.getMemberTypeId());
+
+		// 1.比對學會名單，並新增會員
+		MemberReviewStatusEnum reviewStatus = this.resolveReviewStatus(memberType, addMemberDTO.getIdCard());
+		Member member = memberService.addMember(addMemberDTO, reviewStatus);
 
 		// 有往年報名資料的話，直接連結到此會員 (不打斷註冊，以這次填寫的資料為準)
 		this.linkLegacyMember(member);
-
-		// 拿到會員身分
-		MemberType memberType = memberTypeService.get(addMemberDTO.getMemberTypeId());
 
 		// 2.獲取當下Member群體的Index,進行會員標籤分組
 		tagAssignmentHelper.assignTag(member.getMemberId(), memberService::getMemberGroupIndex,
 				tagService::getOrCreateMemberGroupTag, memberTagService::addMemberTag);
 
 		// 3.獲取當下Member Category群體的Index,進行會員身份標籤分組
-		tagAssignmentHelper.assignMemberCategoryTag(member.getMemberId(), memberType,
-				memberService::getMemberCategoryGroupIndex, tagService::getOrCreateMemberCategoryGroupTag,
-				memberTagService::addMemberTag);
+		// 待審核者身分尚未確定，等審核完成才分組 (見 MemberReviewManager)
+		if (!MemberReviewStatusEnum.PENDING.equals(reviewStatus)) {
+			tagAssignmentHelper.assignMemberCategoryTag(member.getMemberId(), memberType,
+					memberService::getMemberCategoryGroupIndex, tagService::getOrCreateMemberCategoryGroupTag,
+					memberTagService::addMemberTag);
+		}
 
 		// 4.創建註冊成功通知信件內容
 		EmailBodyContent registrationSuccessContent = notificationService.generateRegistrationSuccessContent(member,
@@ -81,6 +90,17 @@ public class MemberRegistrationManager {
 
 		// 6.返回token , 讓用戶於註冊後登入
 		return memberService.login(member);
+	}
+
+	/**
+	 * 決定註冊後的審核狀態：所選身分不需審核、或身分證字號在學會名單內則直接通過，其餘待審核
+	 */
+	private MemberReviewStatusEnum resolveReviewStatus(MemberType memberType, String idCard) {
+		if (!CommonStatusEnum.YES.equals(memberType.getRequireReview())
+				|| societyMemberService.existsByIdCard(idCard)) {
+			return MemberReviewStatusEnum.APPROVED;
+		}
+		return MemberReviewStatusEnum.PENDING;
 	}
 
 	/**

@@ -26,6 +26,7 @@ import tw.com.conference.exception.PromoCodeException;
 import tw.com.conference.helper.AttendeeAdmissionHelper;
 import tw.com.conference.helper.CalculateDiscountHelper;
 import tw.com.conference.helper.PromoCodeHelper;
+import tw.com.conference.helper.MemberReviewHelper;
 import tw.com.conference.helper.MessageHelper;
 import tw.com.conference.pojo.BO.AppliedDiscountBO;
 import tw.com.conference.pojo.BO.CalculateResultBO;
@@ -67,6 +68,7 @@ public class RegistrationEventManager {
 	private final PricingRuleService pricingRuleService;
 	private final CalculateDiscountHelper calculateDiscountHelper;
 	private final AttendeeAdmissionHelper attendeeAdmissionHelper;
+	private final MemberReviewHelper memberReviewHelper;
 	private final MessageHelper messageHelper;
 	private final PromoCodeHelper promoCodeHelper;
 	private final PromoCodeService promoCodeService;
@@ -162,6 +164,11 @@ public class RegistrationEventManager {
 			return null;
 		}
 
+		// 待審核的會員身分未定，金額也未定，不可建立訂單; 免費報名由後台操作，不受審核限制
+		if (!isFree) {
+			member = memberReviewHelper.requireReviewed(member.getMemberId());
+		}
+
 		// 1.計算金額 (與試算端點共用同一段邏輯，確保兩邊金額一致)
 		OrderAmountsBO amounts = this.resolveOrderAmounts(member, eventIds, promoCode, isFree);
 
@@ -247,6 +254,7 @@ public class RegistrationEventManager {
 			return null;
 		}
 
+		member = memberReviewHelper.requireReviewed(member.getMemberId());
 		OrderAmountsBO amounts = this.resolveOrderAmounts(member, eventIds, promoCode, false);
 
 		return this.toEventOrderVO(eventIds, amounts);

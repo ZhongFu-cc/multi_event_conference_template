@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.enums.UsageContextEnum;
 
 @Data
@@ -28,5 +29,8 @@ public class PutMemberTypeDTO {
 	@NotBlank
 	@Schema(description = "類型名稱-英文")
 	private String labelEn;
+
+	@Schema(description = "註冊選擇此身分時，是否需比對學會名單 0:否, 1:是；不帶則維持原值(新增時為否)")
+	private CommonStatusEnum requireReview;
 	
 }
