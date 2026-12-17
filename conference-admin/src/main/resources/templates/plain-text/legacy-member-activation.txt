@@ -1,0 +1,18 @@
+Welcome back to [[${conferenceName}]]
+
+Dear [[${name}]],
+
+We found your registration information from a previous year. Please open the link below to set your password and complete this year's registration.
+
+[[${activateLink}]]
+
+This link is valid for [[${expireMinutes}]] minutes and can only be used once.
+
+If you did not try to log in, please ignore this email.
+
+This is an automated email. Please do not reply directly to this message.
+
+For any inquiries, please contact [[${replyTo}]].
+
+Generated on: [[${updateTime}]]
+© [[${currentYear}]] [[${conferenceName}]]. All rights reserved.

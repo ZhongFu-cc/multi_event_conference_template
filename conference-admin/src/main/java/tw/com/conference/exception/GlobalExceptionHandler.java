@@ -18,6 +18,7 @@ import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.exception.SaTokenException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import tw.com.conference.pojo.VO.LegacyMemberFoundVO;
 import tw.com.conference.system.exception.SysChunkFileException;
 import tw.com.conference.utils.R;
 
@@ -298,6 +299,32 @@ public class GlobalExceptionHandler {
 	@ResponseBody
 	@ExceptionHandler(value = AccountPasswordWrongException.class)
 	public R<Map<String, Object>> accountPasswordWrongException(AccountPasswordWrongException exception) {
+		String message = exception.getMessage();
+		return R.fail(500, message);
+	}
+
+	/**
+	 * 登入時比對到往年報名者，已寄出設定密碼連結<br>
+	 * 回傳 code=409，data 為 LegacyMemberFoundVO (status=LEGACY_MEMBER_FOUND, maskedEmail)
+	 *
+	 * @param exception
+	 * @return
+	 */
+	@ResponseBody
+	@ExceptionHandler(value = LegacyMemberFoundException.class)
+	public R<LegacyMemberFoundVO> legacyMemberFoundException(LegacyMemberFoundException exception) {
+		return R.warn(exception.getMessage(), new LegacyMemberFoundVO(exception.getMaskedEmail()));
+	}
+
+	/**
+	 * 往年報名者 設定密碼並註冊 相關的異常
+	 *
+	 * @param exception
+	 * @return
+	 */
+	@ResponseBody
+	@ExceptionHandler(value = LegacyMemberActivateException.class)
+	public R<Map<String, Object>> legacyMemberActivateException(LegacyMemberActivateException exception) {
 		String message = exception.getMessage();
 		return R.fail(500, message);
 	}

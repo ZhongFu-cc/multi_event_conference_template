@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,21 +39,26 @@ import lombok.RequiredArgsConstructor;
 import tw.com.conference.convert.MemberConvert;
 import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.exception.RegistrationInfoException;
+import tw.com.conference.manager.LegacyMemberManager;
 import tw.com.conference.manager.MemberAuthManager;
 import tw.com.conference.manager.MemberManager;
 import tw.com.conference.manager.MemberOrderManager;
 import tw.com.conference.manager.MemberRegistrationManager;
+import tw.com.conference.manager.MemberReviewManager;
 import tw.com.conference.manager.MemberTagManager;
 import tw.com.conference.pojo.DTO.AddMemberForAdminDTO;
 import tw.com.conference.pojo.DTO.ForgetPwdDTO;
 import tw.com.conference.pojo.DTO.GroupRegistrationDTO;
+import tw.com.conference.pojo.DTO.LegacyMemberActivateDTO;
 import tw.com.conference.pojo.DTO.MemberEmailLogin;
 import tw.com.conference.pojo.DTO.MemberIdCardLogin;
 import tw.com.conference.pojo.DTO.MemberLoginDTO;
+import tw.com.conference.pojo.DTO.ReviewMemberDTO;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddMemberDTO;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddTagToMemberDTO;
 import tw.com.conference.pojo.DTO.putEntityDTO.PutMemberDTO;
 import tw.com.conference.pojo.DTO.putEntityDTO.PutMemberForAdminDTO;
+import tw.com.conference.pojo.VO.LegacyMemberActivateVO;
 import tw.com.conference.pojo.VO.MemberOrderVO;
 import tw.com.conference.pojo.VO.MemberTagVO;
 import tw.com.conference.pojo.VO.MemberVO;
@@ -68,8 +74,15 @@ import tw.com.conference.utils.R;
 @RequestMapping("/member")
 public class MemberController {
 
+	private static final String LEGACY_LOGIN_DESCRIPTION = "先以帳號查詢今年會員，有就驗證密碼<br>"
+			+ "今年會員中沒有此帳號時，改比對往年報名者資料：比對成功會寄送設定密碼連結到往年信箱，"
+			+ "並回傳 code=409、data={status: \"LEGACY_MEMBER_FOUND\", maskedEmail: \"j***@gmail.com\"}<br>"
+			+ "都比對不到則回傳「錯誤的帳號或密碼」";
+
 	@Qualifier("businessRedissonClient")
 	private final RedissonClient redissonClient;
+
+	private final LegacyMemberManager legacyMemberManager;
 
 	private final MemberService memberService;
 	private final MemberConvert memberConvert;
@@ -78,6 +91,7 @@ public class MemberController {
 	private final MemberAuthManager memberAuthManager;
 	private final MemberTagManager memberTagManager;
 	private final MemberManager memberManager;
+	private final MemberReviewManager memberReviewManager;
 
 	@GetMapping("/captcha")
 	@Operation(summary = "獲取驗證碼")
@@ -182,7 +196,8 @@ public class MemberController {
 	}
 
 	@PostMapping
-	@Operation(summary = "新增單一會員，也就是註冊功能")
+	@Operation(summary = "新增單一會員，也就是註冊功能", description = "所選身分需審核、且身分證字號不在學會名單內時，註冊後為待審核<br>"
+			+ "審核狀態請看 GET /member/owner 的 reviewStatus，pending 時不可報名活動")
 	public R<SaTokenInfo> saveMember(@RequestBody @Valid AddMemberDTO addMemberDTO) throws RegistrationInfoException {
 		// 透過key 獲取redis中的驗證碼
 		String redisCode = redissonClient.<String>getBucket(addMemberDTO.getVerificationKey()).get();
@@ -297,6 +312,27 @@ public class MemberController {
 
 	}
 
+	/** 以下與會員身分審核有關 */
+	@GetMapping("review/pending")
+	@Parameters({
+			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
+	@SaCheckRole("super-admin")
+	@Operation(summary = "查詢待審核身分的會員(分頁)", description = "queryText 可模糊查詢 姓名 / 身分證字號 / E-Mail / 電話")
+	public R<IPage<MemberVO>> getPendingMemberPage(@RequestParam Integer page, @RequestParam Integer size,
+			@RequestParam(required = false) String queryText) {
+		return R.ok(memberReviewManager.getPendingMemberPage(new Page<Member>(page, size), queryText));
+	}
+
+	@PutMapping("review")
+	@Parameters({
+			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
+	@SaCheckRole("super-admin")
+	@Operation(summary = "審核會員身分", description = "通過則維持原身分；不通過時 memberTypeId 必填，會員改為該身分<br>" + "審核完成後會員即可報名活動")
+	public R<Void> reviewMember(@RequestBody @Valid ReviewMemberDTO reviewMemberDTO) {
+		memberReviewManager.review(reviewMemberDTO);
+		return R.ok();
+	}
+
 	/** 以下與會員登入有關 */
 	@Operation(summary = "會員登入-使用 email 和 password")
 	@PostMapping("login")
@@ -338,7 +374,7 @@ public class MemberController {
 		return R.ok(tokenInfo);
 	}
 
-	@Operation(summary = "「外國」會員登入 - 使用 email 和 password，國籍綁定為「非」台灣")
+	@Operation(summary = "「外國」會員登入 - 使用 email 和 password，國籍綁定為「非」台灣", description = LEGACY_LOGIN_DESCRIPTION)
 	@PostMapping("login-foreign")
 	public R<SaTokenInfo> loginForForeign(@Valid @RequestBody MemberLoginDTO memberLoginDTO) {
 
@@ -358,7 +394,7 @@ public class MemberController {
 		return R.ok(tokenInfo);
 	}
 
-	@Operation(summary = "「國內」會員登入 - 使用 id_card 和 password，國籍綁定為 台灣")
+	@Operation(summary = "「國內」會員登入 - 使用 id_card 和 password，國籍綁定為 台灣", description = LEGACY_LOGIN_DESCRIPTION)
 	@PostMapping("login-local")
 	public R<SaTokenInfo> loginForLocal(@Valid @RequestBody MemberLoginDTO memberLoginDTO) {
 
@@ -393,6 +429,20 @@ public class MemberController {
 	public R<Void> forgetPassword(@Validated @RequestBody ForgetPwdDTO forgetPwdDTO) throws MessagingException {
 		memberAuthManager.forgetPassword(forgetPwdDTO.getEmail());
 		return R.ok("A password retrieval email has been sent to your mailbox");
+	}
+
+	@Operation(summary = "往年報名者 - 以信件連結中的 token 取得往年資料，用來預先帶入註冊表單", description = "token 無效、過期或已使用時回傳失敗<br>"
+			+ "前端需另外呼叫 GET /member-type/frontend 取得今年開放的會員身分讓使用者選擇")
+	@GetMapping("legacy/activate/{token}")
+	public R<LegacyMemberActivateVO> getLegacyActivateInfo(@PathVariable("token") String token) {
+		return R.ok(legacyMemberManager.getActivateInfo(token));
+	}
+
+	@Operation(summary = "往年報名者 - 設定密碼並完成註冊，成功後直接登入", description = "身分證字號 與 E-Mail 沿用往年資料，不可修改<br>"
+			+ "memberTypeId 必填，且需為前台開放的會員身分<br>" + "成功後連結作廢，回傳登入 token")
+	@PostMapping("legacy/activate")
+	public R<SaTokenInfo> activateLegacyMember(@Valid @RequestBody LegacyMemberActivateDTO legacyMemberActivateDTO) {
+		return R.ok(legacyMemberManager.activate(legacyMemberActivateDTO));
 	}
 
 	@Operation(summary = "獲取緩存內的會員資訊")
@@ -466,13 +516,15 @@ public class MemberController {
 	@GetMapping("tag/pagination")
 	public R<IPage<MemberTagVO>> getMemberTagVOsByQuery(@RequestParam Integer page, @RequestParam Integer size,
 			@RequestParam(required = false) String queryText, @RequestParam(required = false) Long eventId,
-			@RequestParam(required = false) Integer isPaid) {
+			@RequestParam(required = false) Integer isPaid,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=member)，持有任一標籤即符合") List<Long> tagIds) {
 
 		Page<Member> pageInfo = new Page<>(page, size);
 		IPage<MemberTagVO> memberList;
 
 		// eventId 有帶時，才會依該活動的繳費狀態篩選並填入 status
-		memberList = memberTagManager.getMemberTagVOByQuery(pageInfo, queryText, eventId, toStatusEnum(isPaid));
+		memberList = memberTagManager.getMemberTagVOByQuery(pageInfo, queryText, eventId, toStatusEnum(isPaid),
+				tagIds);
 
 		return R.ok(memberList);
 	}

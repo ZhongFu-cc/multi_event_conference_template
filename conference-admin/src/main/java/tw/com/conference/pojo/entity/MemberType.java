@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
+import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.enums.UsageContextEnum;
 
 /**
@@ -47,6 +48,10 @@ public class MemberType implements Serializable {
 	@Schema(description = "類型名稱-英文")
 	@TableField("label_en")
 	private String labelEn;
+
+	@Schema(description = "註冊選擇此身分時，是否需比對學會名單；不在名單內則進入待審核")
+	@TableField("require_review")
+	private CommonStatusEnum requireReview;
 
 	@Schema(description = "邏輯刪除,預設為0活耀,1為刪除")
 	@TableField("is_deleted")

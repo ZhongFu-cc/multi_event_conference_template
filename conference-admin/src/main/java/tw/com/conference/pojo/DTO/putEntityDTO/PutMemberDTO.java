@@ -3,6 +3,7 @@ package tw.com.conference.pojo.DTO.putEntityDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
@@ -49,8 +50,18 @@ public class PutMemberDTO {
 	@Schema(description = "電話號碼,這邊要使用 國碼-號碼")
 	private String phone;
 
-	@Schema(description = "收據抬頭統編")
+	@Schema(description = "收據抬頭")
 	private String receipt;
+
+	@Schema(description = "統一編號")
+	@Pattern(regexp = "^$|^\\d{8}$", message = "統一編號必須為8位數字")
+	private String taxId;
+
+	@Schema(description = "學會會員編號")
+	private String organizationNumber;
+
+	@Schema(description = "專業證照號碼(例如醫師證、中醫師證、護理師證)")
+	private String professionalNumber;
 
 	@NotBlank
 	@Schema(description = "餐食調查，填寫葷 或 素")

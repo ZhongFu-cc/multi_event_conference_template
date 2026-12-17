@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,7 @@ import tw.com.conference.convert.AttendeeConvert;
 import tw.com.conference.enums.CheckinActionTypeEnum;
 import tw.com.conference.pojo.VO.AttendeeTagVO;
 import tw.com.conference.pojo.entity.Attendee;
+import tw.com.conference.pojo.entity.AttendeeTag;
 import tw.com.conference.pojo.entity.CheckinRecord;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.Tag;
@@ -113,12 +115,26 @@ public class AttendeeTagManager {
 	 * 
 	 * @param pageInfo
 	 * @param queryText
+	 * @param tagIds    選填; 持有其中任一標籤的與會者
 	 * @return
 	 */
-	public IPage<AttendeeTagVO> getAttendeesTagVOPageByQuery(Page<Attendee> pageInfo, String queryText) {
+	public IPage<AttendeeTagVO> getAttendeesTagVOPageByQuery(Page<Attendee> pageInfo, String queryText,
+			List<Long> tagIds) {
 
 		// 初始化分頁對象
 		IPage<AttendeeTagVO> voPage = new Page<>(pageInfo.getCurrent(), pageInfo.getSize());
+
+		// 0.有指定標籤時，先抽出持有任一標籤的與會者ID，null 代表不限制
+		Set<Long> attendeeIdsByTag = null;
+		if (tagIds != null && !tagIds.isEmpty()) {
+			attendeeIdsByTag = attendeeTagService.getAttendeeTagsByTagIds(tagIds)
+					.stream()
+					.map(AttendeeTag::getAttendeeId)
+					.collect(Collectors.toSet());
+			if (attendeeIdsByTag.isEmpty()) {
+				return voPage;
+			}
+		}
 
 		// 1.根據條件查詢符合的會員(與會者的資訊在會員表內)
 		List<Member> memberList = memberService.getMembersByQuery(queryText);
@@ -128,7 +144,8 @@ public class AttendeeTagManager {
 		}
 
 		// 2.獲取與會者分頁對象
-		IPage<Attendee> attendeePage = attendeeService.getAttendeePageByMemberList(pageInfo, memberList);
+		IPage<Attendee> attendeePage = attendeeService.getAttendeePageByMemberList(pageInfo, memberList,
+				attendeeIdsByTag);
 
 		// 3.組裝AttendeesTagVOList
 		List<AttendeeTagVO> attendeeTagVOList = this.buildAttendeeTagVO(attendeePage);

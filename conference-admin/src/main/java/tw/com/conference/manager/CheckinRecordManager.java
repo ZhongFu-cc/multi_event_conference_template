@@ -31,13 +31,16 @@ import tw.com.conference.pojo.entity.AttendeeEvent;
 import tw.com.conference.pojo.entity.Event;
 import tw.com.conference.pojo.entity.CheckinRecord;
 import tw.com.conference.pojo.entity.Member;
+import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.pojo.excelPojo.AttendeeExcel;
 import tw.com.conference.pojo.excelPojo.CheckinRecordExcel;
 import tw.com.conference.service.AttendeeEventService;
 import tw.com.conference.service.AttendeeService;
+import tw.com.conference.service.AttendeeTagService;
 import tw.com.conference.service.CheckinRecordService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.MemberService;
+import tw.com.conference.utils.TagNameUtil;
 
 @Component
 @RequiredArgsConstructor
@@ -47,6 +50,7 @@ public class CheckinRecordManager {
 	private final CheckinRecordService checkinRecordService;
 	private final CheckinRecordConvert checkinRecordConvert;
 	private final AttendeeService attendeeService;
+	private final AttendeeTagService attendeeTagService;
 	private final AttendeeEventService attendeeEventService;
 	private final EventService eventService;
 	private final AttendeeConvert attendeeConvert;
@@ -293,6 +297,15 @@ public class CheckinRecordManager {
 		// 5.取得報名紀錄 → 活動標題 的映射，用來標示每筆報到屬於哪一場
 		Map<Long, String> eventTitleByAttendeeEventId = this.resolveEventTitles(checkinRecordList);
 
+		// 6.取得紀錄中與會者持有的標籤
+		List<Attendee> recordAttendees = checkinRecordList.stream()
+				.map(CheckinRecord::getAttendeeId)
+				.distinct()
+				.map(attendeesMap::get)
+				.filter(java.util.Objects::nonNull)
+				.toList();
+		Map<Long, List<Tag>> tagsByAttendeeId = attendeeTagService.getTagMapByAttendeeId(recordAttendees);
+
 		// 資料轉換成Excel
 		List<CheckinRecordExcel> excelData = checkinRecordList.stream().map(checkinRecord -> {
 			// 透過attendeesId先拿到attendeesVO
@@ -311,6 +324,7 @@ public class CheckinRecordManager {
 			checkinRecordExcel.setCheckinRecordId(checkinRecord.getCheckinRecordId().toString());
 			checkinRecordExcel.setRemark(checkinRecord.getRemark());
 			checkinRecordExcel.setEventTitle(eventTitleByAttendeeEventId.get(checkinRecord.getAttendeeEventId()));
+			checkinRecordExcel.setTagNames(TagNameUtil.joinNames(tagsByAttendeeId.get(checkinRecord.getAttendeeId())));
 			return checkinRecordExcel;
 
 		}).collect(Collectors.toList());

@@ -11,6 +11,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.service.SettingService;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.pojo.DTO.EmailBodyContent;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
@@ -88,7 +89,9 @@ public class NotificationServiceImpl implements NotificationService {
 		context.setVariable(FIELD_PHONE, member.getPhone());
 		
 		// Category 要轉換成字串
-		context.setVariable(FIELD_CATEGORY, memberType.getLabelZh());
+		// 身分尚在審核時一併標示，避免誤以為已通過
+		boolean isPending = MemberReviewStatusEnum.PENDING.equals(member.getReviewStatus());
+		context.setVariable(FIELD_CATEGORY, memberType.getLabelZh() + (isPending ? " (待審核 / Pending review)" : ""));
 
 		// 3. 根據 project.language 選擇模板路徑（無需 if-else 太多，簡單拼接）
 		String languagePath = "";
@@ -168,6 +171,36 @@ public class NotificationServiceImpl implements NotificationService {
 
 		return new EmailBodyContent(htmlContent, plainTextContent);
 
+	}
+
+	@Override
+	public EmailBodyContent generateLegacyActivationContent(String name, String activateLink, long expireMinutes) {
+		// 1.設置通用變量
+		Context context = new Context();
+		context.setVariable(FIELD_CONFERENCE_NAME, PROJECT_NAME);
+		context.setVariable(FIELD_REPLY_TO, REPLY_TO);
+		context.setVariable(FIELD_UPDATE_TIME,
+				LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+		context.setVariable(FIELD_CURRENT_YEAR, String.valueOf(LocalDate.now().getYear()));
+
+		// 2.設置 往年報名者設定密碼 變量
+		context.setVariable("name", name);
+		context.setVariable("activateLink", activateLink);
+		context.setVariable("expireMinutes", expireMinutes);
+
+		// 3.根據 project.language 選擇模板路徑
+		String languagePath = "";
+		if ("zh_TW".equalsIgnoreCase(LANGUAGE)) {
+			languagePath = "/zh_tw";
+		}
+		String htmlTemplatePath = "html" + languagePath + "/legacy-member-activation.html";
+		String textTemplatePath = "plain-text" + languagePath + "/legacy-member-activation.txt";
+
+		// 4.產生具有HTML 和 純文字的兩種信件內容 EmailBodyContent  並返回
+		String htmlContent = templateEngine.process(htmlTemplatePath, context);
+		String plainTextContent = templateEngine.process(textTemplatePath, context);
+
+		return new EmailBodyContent(htmlContent, plainTextContent);
 	}
 
 	@Override

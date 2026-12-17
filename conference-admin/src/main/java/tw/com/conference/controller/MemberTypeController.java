@@ -74,7 +74,6 @@ public class MemberTypeController {
 
 	@GetMapping("frontend")
 	@Operation(summary = "查詢一般網站報名會員身分類別")
-	@SaCheckRole("super-admin")
 	public R<List<MemberType>> listFrontendMemberType() {
 		List<MemberType> list = memberTypeService.findFrontend();
 		return R.ok(list);

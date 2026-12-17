@@ -1,5 +1,7 @@
 package tw.com.conference.mapper;
 
+import java.util.Collection;
+
 import org.apache.ibatis.annotations.Param;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -22,9 +24,11 @@ public interface PaperAndPaperReviewerMapper extends BaseMapper<PaperAndPaperRev
      * 分頁查詢審稿人分數統計 (聚合查詢)
      * @param page 分頁參數，注意這裡的泛型是 ReviewerScoreStatsVO
      * @param reviewStage 審稿階段 (可選)
+     * @param reviewerIds 限制的審稿人ID範圍 (可選，null 或空集合為不限制)
      * @return 包含 ReviewerScoreStatsVO 的分頁結果
      */
     IPage<ReviewerScoreStatsVO> getReviewerScoreStatsPage(IPage<ReviewerScoreStatsVO> page,
-                                                          @Param("reviewStage") String reviewStage);
+                                                          @Param("reviewStage") String reviewStage,
+                                                          @Param("reviewerIds") Collection<Long> reviewerIds);
 	
 }

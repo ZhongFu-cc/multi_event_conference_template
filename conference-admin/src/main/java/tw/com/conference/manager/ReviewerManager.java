@@ -28,6 +28,7 @@ import tw.com.conference.pojo.entity.Paper;
 import tw.com.conference.pojo.entity.PaperAndPaperReviewer;
 import tw.com.conference.pojo.entity.PaperFileUpload;
 import tw.com.conference.pojo.entity.PaperReviewer;
+import tw.com.conference.pojo.entity.PaperReviewerTag;
 import tw.com.conference.pojo.entity.PaperReviewerFile;
 import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.service.PaperAndPaperReviewerService;
@@ -131,11 +132,27 @@ public class ReviewerManager {
 	 * 獲取審稿委員分頁對象
 	 * 
 	 * @param page
+	 * @param queryText 選填; 模糊查詢 姓名、信箱、電話、帳號、稿件類別
+	 * @param tagIds    選填; 持有其中任一標籤的審稿委員
 	 * @return
 	 */
-	public IPage<PaperReviewerVO> getPaperReviewerVOPage(Page<PaperReviewer> page) {
+	public IPage<PaperReviewerVO> getPaperReviewerVOPage(Page<PaperReviewer> page, String queryText,
+			List<Long> tagIds) {
+		// 0. 有指定標籤時，先抽出持有任一標籤的審稿委員ID，null 代表不限制
+		Set<Long> reviewerIdsByTag = null;
+		if (tagIds != null && !tagIds.isEmpty()) {
+			reviewerIdsByTag = paperReviewerTagService.getPaperReviewerTagByTagIds(tagIds)
+					.stream()
+					.map(PaperReviewerTag::getPaperReviewerId)
+					.collect(Collectors.toSet());
+			if (reviewerIdsByTag.isEmpty()) {
+				return new Page<>(page.getCurrent(), page.getSize());
+			}
+		}
+
 		// 1. 獲取分頁對象
-		IPage<PaperReviewer> reviewerPage = paperReviewerService.getReviewerPage(page);
+		IPage<PaperReviewer> reviewerPage = paperReviewerService.getReviewerPageByQuery(page, queryText,
+				reviewerIdsByTag);
 
 		// 2. 組裝VO
 		List<PaperReviewerVO> voList = this.buildReviewerVOList(reviewerPage.getRecords());
@@ -183,11 +200,43 @@ public class ReviewerManager {
 	 * 
 	 * @param pageable    稿件 和 審稿人的評分關係
 	 * @param reviewStage 審稿階段
+	 * @param tagIds      選填; 持有其中任一標籤的審稿人
 	 * @return
 	 */
 	public IPage<ReviewerScoreStatsVO> getReviewerScoreStatsVOPage(IPage<ReviewerScoreStatsVO> pageable,
-			String reviewStage) {
-		return paperAndPaperReviewerService.getReviewerScoreStatsVOPage(pageable, reviewStage);
+			String reviewStage, List<Long> tagIds) {
+
+		// 1.有指定標籤時，先抽出持有任一標籤的審稿人ID，null 代表不限制
+		Set<Long> reviewerIdsByTag = null;
+		if (tagIds != null && !tagIds.isEmpty()) {
+			reviewerIdsByTag = paperReviewerTagService.getPaperReviewerTagByTagIds(tagIds)
+					.stream()
+					.map(PaperReviewerTag::getPaperReviewerId)
+					.collect(Collectors.toSet());
+			if (reviewerIdsByTag.isEmpty()) {
+				return new Page<>(pageable.getCurrent(), pageable.getSize());
+			}
+		}
+
+		// 2.查詢審稿統計
+		IPage<ReviewerScoreStatsVO> statsPage = paperAndPaperReviewerService.getReviewerScoreStatsVOPage(pageable,
+				reviewStage, reviewerIdsByTag);
+		if (statsPage.getRecords().isEmpty()) {
+			return statsPage;
+		}
+
+		// 3.填入每位審稿人持有的標籤
+		Set<Long> pageReviewerIds = statsPage.getRecords()
+				.stream()
+				.map(ReviewerScoreStatsVO::getPaperReviewerId)
+				.collect(Collectors.toSet());
+		Map<Long, List<Tag>> tagMapByReviewerId = paperReviewerTagService
+				.getReviewerTagMapByReviewerId(pageReviewerIds);
+		statsPage.getRecords()
+				.forEach(vo -> vo.setTagList(
+						tagMapByReviewerId.getOrDefault(vo.getPaperReviewerId(), Collections.emptyList())));
+
+		return statsPage;
 	}
 
 	/** -------------------------審稿人使用--------------------- */

@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -148,12 +149,13 @@ public class AttendeeController {
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@GetMapping("tag/pagination")
 	public R<IPage<AttendeeTagVO>> getAllAttendeesTagVOByQuery(@RequestParam Integer page, @RequestParam Integer size,
-			@RequestParam(required = false) String queryText) {
+			@RequestParam(required = false) String queryText,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=attendee)，持有任一標籤即符合") List<Long> tagIds) {
 
 		Page<Attendee> pageInfo = new Page<>(page, size);
 		IPage<AttendeeTagVO> attendeesPage;
 
-		attendeesPage = attendeeTagManager.getAttendeesTagVOPageByQuery(pageInfo, queryText);
+		attendeesPage = attendeeTagManager.getAttendeesTagVOPageByQuery(pageInfo, queryText, tagIds);
 
 		return R.ok(attendeesPage);
 	}

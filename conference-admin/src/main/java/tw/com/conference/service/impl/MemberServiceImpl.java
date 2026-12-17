@@ -22,6 +22,7 @@ import cn.dev33.satoken.stp.SaTokenInfo;
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.constants.I18nMessageKey;
 import tw.com.conference.convert.MemberConvert;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.enums.NationalityEnum;
 import tw.com.conference.exception.AccountPasswordWrongException;
 import tw.com.conference.exception.ForgetPasswordException;
@@ -142,6 +143,26 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
 	}
 
 	@Override
+	public Member findMemberByIdCard(String idCard) {
+		if (StringUtils.isBlank(idCard)) {
+			return null;
+		}
+		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
+		memberQueryWrapper.eq(Member::getIdCard, idCard.trim()).last("LIMIT 1");
+		return baseMapper.selectOne(memberQueryWrapper);
+	}
+
+	@Override
+	public Member findMemberByEmail(String email) {
+		if (StringUtils.isBlank(email)) {
+			return null;
+		}
+		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
+		memberQueryWrapper.eq(Member::getEmail, email.trim()).last("LIMIT 1");
+		return baseMapper.selectOne(memberQueryWrapper);
+	}
+
+	@Override
 	public List<Member> getMembersByGroupCodeAndRole(String groupCode, String groupRole) {
 		LambdaQueryWrapper<Member> memberQueryWrapper = new LambdaQueryWrapper<>();
 		memberQueryWrapper.eq(Member::getGroupCode, groupCode).eq(Member::getGroupRole, groupRole);
@@ -198,13 +219,46 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
 	}
 
 	@Override
-	public Member addMember(AddMemberDTO addMemberDTO) {
+	public Member addMember(AddMemberDTO addMemberDTO, MemberReviewStatusEnum reviewStatus) {
 		// 1.資料轉換
 		Member currentMember = memberConvert.addDTOToEntity(addMemberDTO);
+		currentMember.setReviewStatus(reviewStatus);
 		// 2.使用驗證並新增
 		this.validateAndAddMember(currentMember);
 		// 3.返回Member資料
 		return currentMember;
+	}
+
+	@Override
+	public IPage<Member> getPendingReviewMemberPage(Page<Member> page, String queryText) {
+		LambdaQueryWrapper<Member> memberWrapper = new LambdaQueryWrapper<>();
+		memberWrapper.eq(Member::getReviewStatus, MemberReviewStatusEnum.PENDING)
+				.and(StringUtils.isNotBlank(queryText),
+						wrapper -> wrapper.like(Member::getChineseName, queryText)
+								.or()
+								.like(Member::getFirstName, queryText)
+								.or()
+								.like(Member::getLastName, queryText)
+								.or()
+								.like(Member::getIdCard, queryText)
+								.or()
+								.like(Member::getEmail, queryText)
+								.or()
+								.like(Member::getPhone, queryText))
+				.orderByAsc(Member::getMemberId);
+		return baseMapper.selectPage(page, memberWrapper);
+	}
+
+	@Override
+	public boolean completeReview(Long memberId, MemberReviewStatusEnum result, Long memberTypeId) {
+		Member member = new Member();
+		member.setReviewStatus(result);
+		member.setMemberTypeId(memberTypeId);
+
+		LambdaQueryWrapper<Member> memberWrapper = new LambdaQueryWrapper<>();
+		memberWrapper.eq(Member::getMemberId, memberId)
+				.eq(Member::getReviewStatus, MemberReviewStatusEnum.PENDING);
+		return baseMapper.update(member, memberWrapper) > 0;
 	}
 
 	@Override

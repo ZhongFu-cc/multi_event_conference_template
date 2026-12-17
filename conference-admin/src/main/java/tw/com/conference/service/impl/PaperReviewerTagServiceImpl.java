@@ -142,6 +142,16 @@ public class PaperReviewerTagServiceImpl extends ServiceImpl<PaperReviewerTagMap
 	}
 
 	@Override
+	public List<PaperReviewerTag> getPaperReviewerTagByTagIds(Collection<Long> tagIds) {
+		if (tagIds == null || tagIds.isEmpty()) {
+			return Collections.emptyList();
+		}
+		LambdaQueryWrapper<PaperReviewerTag> currentQueryWrapper = new LambdaQueryWrapper<>();
+		currentQueryWrapper.in(PaperReviewerTag::getTagId, tagIds);
+		return baseMapper.selectList(currentQueryWrapper);
+	}
+
+	@Override
 	public List<PaperReviewerTag> getReviewerTagByReviewerIdsAndTagIds(Collection<Long> reviewerIds,
 			Collection<Long> tagIds) {
 		if (reviewerIds.isEmpty() || tagIds.isEmpty()) {

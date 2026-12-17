@@ -93,16 +93,30 @@ public class PaperTagManager {
 	 * @param status    稿件狀態
 	 * @param absType   稿件類別
 	 * @param absProp   稿件屬性
+	 * @param tagIds    選填; 持有其中任一標籤的稿件
 	 * @return
 	 */
 	public IPage<PaperTagVO> getPaperTagVOPage(Page<Paper> pageable, String queryText, Integer status, String absType,
-			String absProp) {
+			String absProp, List<Long> tagIds) {
 
 		// 初始化返回值
 		Page<PaperTagVO> voPage = new Page<>(pageable.getCurrent(), pageable.getSize());
 
+		// 0.有指定標籤時，先抽出持有任一標籤的稿件ID，null 代表不限制
+		Set<Long> paperIdsByTag = null;
+		if (tagIds != null && !tagIds.isEmpty()) {
+			paperIdsByTag = paperTagService.getPaperTagBytagIdList(tagIds)
+					.stream()
+					.map(PaperTag::getPaperId)
+					.collect(Collectors.toSet());
+			if (paperIdsByTag.isEmpty()) {
+				return voPage;
+			}
+		}
+
 		// 1.根據條件,獲取paperPage
-		IPage<Paper> paperPage = paperService.getPaperPageByQuery(pageable, queryText, status, absType, absProp);
+		IPage<Paper> paperPage = paperService.getPaperPageByQuery(pageable, queryText, status, absType, absProp,
+				paperIdsByTag);
 
 		// 2.抽取memberIds , 為了之後拿取繳費狀態
 		Set<Long> memberIds = paperPage.getRecords().stream().map(Paper::getMemberId).collect(Collectors.toSet());

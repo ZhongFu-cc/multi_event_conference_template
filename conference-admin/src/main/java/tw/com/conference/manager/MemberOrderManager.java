@@ -34,10 +34,13 @@ import tw.com.conference.pojo.entity.OrdersItem;
 import tw.com.conference.pojo.excelPojo.MemberExcel;
 import tw.com.conference.service.AttendeeEventService;
 import tw.com.conference.service.EventService;
+import tw.com.conference.pojo.entity.Tag;
 import tw.com.conference.service.MemberService;
+import tw.com.conference.service.MemberTagService;
 import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.OrdersItemService;
 import tw.com.conference.service.OrdersService;
+import tw.com.conference.utils.TagNameUtil;
 
 /**
  * 管理會員 和 訂單的需求<br>
@@ -49,6 +52,7 @@ public class MemberOrderManager {
 
 	private final MemberConvert memberConvert;
 	private final MemberService memberService;
+	private final MemberTagService memberTagService;
 	private final MemberTypeService memberTypeService;
 	private final EventService eventService;
 	private final AttendeeEventService attendeeEventService;
@@ -276,6 +280,10 @@ public class MemberOrderManager {
 		List<Member> memberList = memberIds.isEmpty() ? Collections.emptyList()
 				: memberService.getMemberPageByQuery(new Page<>(1, Long.MAX_VALUE), null, memberIds).getRecords();
 
+		// 5-1 會員持有的標籤
+		Map<Long, List<Tag>> tagsByMemberId = memberList.isEmpty() ? Collections.emptyMap()
+				: memberTagService.groupTagsByMemberId(memberList);
+
 		List<MemberExcel> excelData = memberList.stream().map(member -> {
 			MemberExcelRaw memberExcelRaw = memberConvert.entityToExcelRaw(member);
 			boolean isPaid = CommonStatusEnum.YES.equals(paidMapByMemberId.get(member.getMemberId()));
@@ -283,6 +291,7 @@ public class MemberOrderManager {
 					isPaid ? OrderStatusEnum.PAYMENT_SUCCESS.getLabelZh() : OrderStatusEnum.UNPAID.getLabelZh());
 			memberExcelRaw.setRegistrationFee(subtotalByMemberId.getOrDefault(member.getMemberId(), BigDecimal.ZERO));
 			memberExcelRaw.setMemberType(memberTypeLabelById.get(member.getMemberTypeId()));
+			memberExcelRaw.setTagNames(TagNameUtil.joinNames(tagsByMemberId.get(member.getMemberId())));
 			return memberConvert.memberExcelRawToExcel(memberExcelRaw);
 		}).toList();
 

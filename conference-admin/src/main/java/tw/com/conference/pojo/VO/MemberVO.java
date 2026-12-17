@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.pojo.BO.MemberEventStatusBO;
 
 @Data
@@ -11,6 +12,12 @@ public class MemberVO {
 	
 	@Schema(description = "會員ID")
 	private Long memberId;
+
+	@Schema(description = "會員類別ID")
+	private Long memberTypeId;
+
+	@Schema(description = "會員身分審核狀態 approved:通過或不需審核, pending:待審核(不可報名活動), rejected:不通過(已改為其他身分)")
+	private MemberReviewStatusEnum reviewStatus;
 
 	@Schema(description = "同時作為護照號碼 和 台灣身分證字號使用")
 	private String idCard;
@@ -51,8 +58,17 @@ public class MemberVO {
 	@Schema(description = "電話號碼")
 	private String phone;
 
-	@Schema(description = "收據抬頭統編")
+	@Schema(description = "收據抬頭")
 	private String receipt;
+
+	@Schema(description = "統一編號")
+	private String taxId;
+
+	@Schema(description = "學會會員編號")
+	private String organizationNumber;
+
+	@Schema(description = "專業證照號碼(例如醫師證、中醫師證、護理師證)")
+	private String professionalNumber;
 
 	@Schema(description = "餐食調查，填寫葷 或 素")
 	private String food;

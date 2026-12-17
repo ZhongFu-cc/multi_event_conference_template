@@ -58,9 +58,11 @@ public interface AttendeeService extends IService<Attendee> {
 	 * 
 	 * @param page
 	 * @param memberList
+	 * @param attendeeIds 限制的與會者ID範圍, 為 null 時不限制
 	 * @return
 	 */
-	IPage<Attendee> getAttendeePageByMemberList(Page<Attendee> page, Collection<Member> memberList);
+	IPage<Attendee> getAttendeePageByMemberList(Page<Attendee> page, Collection<Member> memberList,
+			Collection<Long> attendeeIds);
 
 	/**
 	 * 根據會員資訊 建立 與會者

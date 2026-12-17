@@ -124,10 +124,11 @@ public interface PaperService extends IService<Paper> {
 	 * @param status
 	 * @param absType
 	 * @param absProp
+	 * @param paperIds  限制的稿件ID範圍, 為 null 時不限制
 	 * @return
 	 */
 	IPage<Paper> getPaperPageByQuery(Page<Paper> pageable, String queryText, Integer status, String absType,
-			String absProp);
+			String absProp, Collection<Long> paperIds);
 
 
 	/**

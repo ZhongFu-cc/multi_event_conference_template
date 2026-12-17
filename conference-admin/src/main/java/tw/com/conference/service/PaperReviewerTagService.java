@@ -85,6 +85,14 @@ public interface PaperReviewerTagService extends IService<PaperReviewerTag> {
 	List<PaperReviewerTag> getPaperReviewerTagByTagId(Long tagId);
 
 	/**
+	 * 根據 tagIds 查詢與之有關的所有PaperReviewer關聯
+	 *
+	 * @param tagIds
+	 * @return
+	 */
+	List<PaperReviewerTag> getPaperReviewerTagByTagIds(Collection<Long> tagIds);
+
+	/**
 	 * 根據paperReviewerIds 和 tagIds 獲得關聯
 	 * 
 	 * @param paperReviewerIds

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import cn.dev33.satoken.stp.SaTokenInfo;
+import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.pojo.DTO.AddGroupMemberDTO;
 import tw.com.conference.pojo.DTO.AddMemberForAdminDTO;
 import tw.com.conference.pojo.DTO.MemberEmailLogin;
@@ -72,6 +73,22 @@ public interface MemberService extends IService<Member> {
 	Member getMemberByEmail(String email);
 
 	/**
+	 * 根據身分證字號查詢會員，不判斷國籍
+	 *
+	 * @param idCard
+	 * @return 找不到時返回 null
+	 */
+	Member findMemberByIdCard(String idCard);
+
+	/**
+	 * 根據email查詢會員，不判斷國籍
+	 *
+	 * @param email
+	 * @return 找不到時返回 null
+	 */
+	Member findMemberByEmail(String email);
+
+	/**
 	 * 透過 團體代碼 和 團體角色, 獲得符合的members
 	 * 
 	 * @param groupCode
@@ -110,9 +127,29 @@ public interface MemberService extends IService<Member> {
 	 * 沒有則,新增會員,並返回會員資料
 	 * 
 	 * @param addMemberDTO
+	 * @param reviewStatus 會員身分審核狀態
 	 * @return
 	 */
-	Member addMember(AddMemberDTO addMemberDTO);
+	Member addMember(AddMemberDTO addMemberDTO, MemberReviewStatusEnum reviewStatus);
+
+	/**
+	 * 查詢待審核的會員(分頁)，先註冊的排前面
+	 *
+	 * @param page
+	 * @param queryText 姓名 / 身分證字號 / E-Mail / 電話 模糊查詢
+	 * @return
+	 */
+	IPage<Member> getPendingReviewMemberPage(Page<Member> page, String queryText);
+
+	/**
+	 * 完成會員身分審核，只有仍在待審核的會員會被更新
+	 *
+	 * @param memberId
+	 * @param result       審核結果
+	 * @param memberTypeId 審核後的會員身分
+	 * @return 是否有更新，false 代表會員不在待審核狀態
+	 */
+	boolean completeReview(Long memberId, MemberReviewStatusEnum result, Long memberTypeId);
 
 	/**
 	 * 後台管理者新增會員<br>

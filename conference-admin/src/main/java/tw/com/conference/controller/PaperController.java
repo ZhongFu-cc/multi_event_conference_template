@@ -198,9 +198,11 @@ public class PaperController {
 	@SaCheckRole("super-admin")
 	public R<IPage<PaperTagVO>> getPaperTagVOPage(@RequestParam Integer page, @RequestParam Integer size,
 			@RequestParam(required = false) String queryText, @RequestParam(required = false) Integer status,
-			@RequestParam(required = false) String absType, @RequestParam(required = false) String absProp) {
+			@RequestParam(required = false) String absType, @RequestParam(required = false) String absProp,
+			@RequestParam(required = false) @Schema(description = "標籤ID列表(type=paper)，持有任一標籤即符合") List<Long> tagIds) {
 		Page<Paper> pageable = new Page<Paper>(page, size);
-		IPage<PaperTagVO> voPage = paperTagManager.getPaperTagVOPage(pageable, queryText, status, absType, absProp);
+		IPage<PaperTagVO> voPage = paperTagManager.getPaperTagVOPage(pageable, queryText, status, absType, absProp,
+				tagIds);
 		return R.ok(voPage);
 	}
 

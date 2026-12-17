@@ -146,10 +146,11 @@ public class PaperServiceImpl extends ServiceImpl<PaperMapper, Paper> implements
 
 	@Override
 	public IPage<Paper> getPaperPageByQuery(Page<Paper> pageable, String queryText, Integer status, String absType,
-			String absProp) {
+			String absProp, Collection<Long> paperIds) {
 		// 多條件篩選的組裝
 		LambdaQueryWrapper<Paper> paperQueryWrapper = new LambdaQueryWrapper<>();
-		paperQueryWrapper.eq(StringUtils.isNotBlank(absType), Paper::getAbsType, absType)
+		paperQueryWrapper.in(paperIds != null, Paper::getPaperId, paperIds)
+				.eq(StringUtils.isNotBlank(absType), Paper::getAbsType, absType)
 				.eq(StringUtils.isNotBlank(absProp), Paper::getAbsProp, absProp)
 				.eq(status != null, Paper::getStatus, status)
 				// 當 queryText 不為空字串、空格字串、Null 時才加入篩選條件

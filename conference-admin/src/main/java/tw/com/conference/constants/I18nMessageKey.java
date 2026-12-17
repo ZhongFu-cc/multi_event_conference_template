@@ -19,6 +19,7 @@ public class I18nMessageKey {
 	public static final class Registration {
 		public static final String CLOSED = "registration.closed";
 		public static final String EVENT_ALREADY_REGISTERED = "registration.event-already-registered";
+		public static final String PENDING_REVIEW = "registration.pending-review";
 		
 		// 團體註冊
 		public static final class Group {
@@ -38,6 +39,7 @@ public class I18nMessageKey {
 			public static final String LEADER_CANNOT_LEAVE = "registration.group.leader-cannot-leave";
 			public static final String BELOW_MIN_COUNT = "registration.group.below-min-count";
 			public static final String MEMBER_ALREADY_REGISTERED = "registration.group.member-already-registered";
+			public static final String MEMBER_PENDING_REVIEW = "registration.group.member-pending-review";
 			public static final String STATUS_CHANGED = "registration.group.status-changed";
 		}
 		
@@ -48,6 +50,10 @@ public class I18nMessageKey {
 	        public static final String EMAIL_REGISTERED = "registration.auth.email-registered";
 	        public static final String ID_CARD_REGISTERED = "registration.auth.id_card-registered";
 	        public static final String WRONG_ACCOUNT = "registration.auth.wrong-account";
+	        public static final String LEGACY_MEMBER_FOUND = "registration.auth.legacy-member-found";
+	        public static final String LEGACY_TOKEN_INVALID = "registration.auth.legacy-token-invalid";
+	        public static final String LEGACY_MEMBER_TYPE_INVALID = "registration.auth.legacy-member-type-invalid";
+	        public static final String LEGACY_EMAIL_MISSING = "registration.auth.legacy-email-missing";
 
 	    }
 
