@@ -139,7 +139,21 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 				.isNull(LegacyMember::getMigratedMemberId)
 				.set(LegacyMember::getMigratedMemberId, memberId)
 				.set(LegacyMember::getMigratedAt, LocalDateTime.now());
-		return baseMapper.update(wrapper);
+		// 傳入空實體，讓 update_by / update_date 自動填充生效 (entity 為 null 時不會觸發)
+		return baseMapper.update(new LegacyMember(), wrapper);
+	}
+
+	@Override
+	public int revertMigrated(Long memberId) {
+		if (memberId == null) {
+			return 0;
+		}
+		LambdaUpdateWrapper<LegacyMember> wrapper = new LambdaUpdateWrapper<>();
+		wrapper.eq(LegacyMember::getMigratedMemberId, memberId)
+				.set(LegacyMember::getMigratedMemberId, null)
+				.set(LegacyMember::getMigratedAt, null);
+		// 傳入空實體，讓 update_by / update_date 自動填充生效 (entity 為 null 時不會觸發)
+		return baseMapper.update(new LegacyMember(), wrapper);
 	}
 
 	@Override

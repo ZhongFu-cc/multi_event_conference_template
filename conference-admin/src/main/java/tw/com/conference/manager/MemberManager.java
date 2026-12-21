@@ -37,6 +37,7 @@ import tw.com.conference.pojo.entity.Orders;
 import tw.com.conference.pojo.entity.Setting;
 import tw.com.conference.service.AttendeeService;
 import tw.com.conference.service.CheckinRecordService;
+import tw.com.conference.service.LegacyMemberService;
 import tw.com.conference.service.MemberService;
 import tw.com.conference.service.OrdersService;
 import tw.com.conference.service.SettingService;
@@ -66,6 +67,7 @@ public class MemberManager {
 	private final AttendeeService attendeeService;
 	private final CheckinRecordService checkinRecordService;
 	private final SettingService settingService;
+	private final LegacyMemberService legacyMemberService;
 
 	/**
 	 * 產生參加證明
@@ -277,7 +279,10 @@ public class MemberManager {
 			checkinRecordService.deleteCheckinRecordByAttendeeId(attendee.getAttendeeId());
 		}
 
-		// 3.最後刪除自身
+		// 3.將轉入此會員的往年資料還原為「尚未轉換」，之後重新註冊時可再次比對
+		legacyMemberService.revertMigrated(memberId);
+
+		// 4.最後刪除自身
 		memberService.deleteMember(memberId);
 
 	}
