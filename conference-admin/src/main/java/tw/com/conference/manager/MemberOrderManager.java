@@ -149,11 +149,12 @@ public class MemberOrderManager {
 			return new Page<>(page.getCurrent(), page.getSize(), memberPage.getTotal());
 		}
 
-		// 3.找出這頁會員 含此活動 且 尚未付款成功 的訂單
+		// 3.找出這頁會員 含此活動 且 尚未付款成功 的訂單 (未付款 / 付款待確認 / 付款失敗)
 		Set<Long> pageMemberIds = memberPage.getRecords().stream().map(Member::getMemberId)
 				.collect(Collectors.toSet());
 		List<Orders> unpaidOrders = ordersService.findOrdersByMemberIdsAndStatus(pageMemberIds,
-				List.of(OrderStatusEnum.UNPAID, OrderStatusEnum.PENDING_CONFIRMATION));
+				List.of(OrderStatusEnum.UNPAID, OrderStatusEnum.PENDING_CONFIRMATION,
+						OrderStatusEnum.PAYMENT_FAILED));
 		Map<Long, List<OrdersItem>> itemsByOrderId = ordersItemService
 				.findOrderItemsByOrderIds(unpaidOrders.stream().map(Orders::getOrdersId).toList())
 				.stream()

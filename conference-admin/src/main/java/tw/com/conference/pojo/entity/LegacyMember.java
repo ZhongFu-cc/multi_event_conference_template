@@ -34,7 +34,7 @@ public class LegacyMember implements Serializable {
 	@TableId("legacy_member_id")
 	private Long legacyMemberId;
 
-	@Schema(description = "資料來源年份")
+	@Schema(description = "資料來源年份 (西元年)")
 	@TableField("source_year")
 	private Integer sourceYear;
 
