@@ -201,6 +201,14 @@ public class OrderPaymentManager {
 		// 2.獲取此筆交易的訂單
 		Orders currentOrder = ordersService.getOrders(payment.getOrdersId());
 
+		// 會員可能開著綠界付款頁時刪除了訂單，之後才完成付款
+		// 此時保留交易明細並正常結束 (拋出異常會連交易明細一起回滾)，由後台人工退款
+		if (currentOrder == null) {
+			log.warn("收到付款通知但找不到訂單，若為付款成功需人工退款。交易明細ID: {}, 訂單ID: {}, 回傳代碼: {}, 金額: {}",
+					payment.getPaymentId(), payment.getOrdersId(), payment.getRtnCode(), payment.getTradeAmt());
+			return;
+		}
+
 		// 3.查詢此訂單的會員
 		Member member = memberService.getMember(currentOrder.getMemberId());
 

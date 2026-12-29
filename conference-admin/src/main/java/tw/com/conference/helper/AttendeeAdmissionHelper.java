@@ -62,6 +62,20 @@ public class AttendeeAdmissionHelper {
 	}
 
 	/**
+	 * 會員已無任何未付訂單時，移除「未付款」標籤<br>
+	 * 一個會員可能同時有多張訂單 (多場活動各一張)，只要還有其他訂單欠款，標籤就要留著
+	 *
+	 * @param memberId
+	 */
+	public void clearUnpaidTagIfSettled(Long memberId) {
+		if (!ordersService.hasUnpaidOrders(memberId)) {
+			tagAssignmentHelper.removeGroupTagsByPattern(memberId, TagTypeEnum.MEMBER.getType(),
+					TagService.UNPAID_TAG_PATTERN, tagService::getTagIdsByTypeAndNamePattern,
+					memberTagService::removeTagsFromMember);
+		}
+	}
+
+	/**
 	 * 會員付清任一活動後的後續處理：<br>
 	 * 1. 已無任何未付訂單時，移除「未付款」標籤<br>
 	 * 2. 若尚未是與會者，新增進與會者名單並分配標籤<br>
@@ -73,12 +87,7 @@ public class AttendeeAdmissionHelper {
 	public Attendee admitAfterPayment(Member member) {
 
 		// 1.只有在「已無任何未付訂單」時，才移除會員 未付款 Tag
-		// 一個會員可能同時有多張訂單 (多場活動各一張)，付清其中一張時其他場次仍欠款，標籤要留著
-		if (!ordersService.hasUnpaidOrders(member.getMemberId())) {
-			tagAssignmentHelper.removeGroupTagsByPattern(member.getMemberId(), TagTypeEnum.MEMBER.getType(),
-					TagService.UNPAID_TAG_PATTERN, tagService::getTagIdsByTypeAndNamePattern,
-					memberTagService::removeTagsFromMember);
-		}
+		this.clearUnpaidTagIfSettled(member.getMemberId());
 
 		// 2.已經是與會者就不重複建立
 		Attendee attendee = attendeeService.getAttendeeByMemberId(member.getMemberId());

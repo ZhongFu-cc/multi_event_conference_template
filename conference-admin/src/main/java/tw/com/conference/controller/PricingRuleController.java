@@ -21,7 +21,6 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import tw.com.conference.manager.CategoryPricingRuleManager;
 import tw.com.conference.manager.EventPriceRuleManager;
 import tw.com.conference.pojo.DTO.addEntityDTO.AddPricingRuleDTO;
 import tw.com.conference.pojo.DTO.putEntityDTO.PutPricingRuleDTO;
@@ -47,7 +46,6 @@ public class PricingRuleController {
 
 	private final PricingRuleService pricingRuleService;
 	private final EventPriceRuleManager eventPriceRuleManager;
-	private final CategoryPricingRuleManager categoryPriceRuleManager;
 
 	@GetMapping("exist-any")
 	@Operation(summary = "是否存在任何價格規則")
@@ -113,7 +111,7 @@ public class PricingRuleController {
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@SaCheckRole("super-admin")
 	public R<Void> deletePricingRule(@PathVariable("id") Long pricingRuleId) {
-		categoryPriceRuleManager.removeCategory(pricingRuleId);
+		pricingRuleService.remove(pricingRuleId);
 		return R.ok();
 	}
 
