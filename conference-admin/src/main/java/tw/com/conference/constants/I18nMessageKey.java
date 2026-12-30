@@ -64,11 +64,13 @@ public class I18nMessageKey {
 		
 		public static final String CLOSED = "payment.closed";
 		public static final String ORDER_NOT_FOUND = "payment.order-not-found";
+		public static final String ORDER_NOT_DELETABLE = "payment.order-not-deletable";
 
 		// 團體付款
 		public static final class Group {
 			public static final String CLOSED = "payment.group.closed";
 			public static final String MUST_BE_PRIMARY = "payment.group.must-be-primary";
+			public static final String UNLOCK_REQUIRED = "payment.group.unlock-required";
 		}
 
 	}

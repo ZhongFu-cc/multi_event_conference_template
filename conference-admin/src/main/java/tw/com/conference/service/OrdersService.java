@@ -67,8 +67,6 @@ public interface OrdersService extends IService<Orders> {
 
 	void deleteOrders(Long ordersId);
 
-	void deleteOrders(Long memberId, Long ordersId);
-
 	void deleteOrdersList(List<Long> OrdersIds);
 
 }

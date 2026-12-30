@@ -33,6 +33,13 @@ public class OrdersItemServiceImpl extends ServiceImpl<OrdersItemMapper, OrdersI
 	}
 
 	@Override
+	public boolean existsByPricingRuleId(Long pricingRuleId) {
+		LambdaQueryWrapper<OrdersItem> queryWrapper = new LambdaQueryWrapper<>();
+		queryWrapper.eq(OrdersItem::getPricingRuleId, pricingRuleId);
+		return baseMapper.selectCount(queryWrapper) > 0;
+	}
+
+	@Override
 	public List<OrdersItem> findOrderItemsByOrderIds(Collection<Long> orderIds) {
 		if (orderIds == null || orderIds.isEmpty()) {
 			return Collections.emptyList();

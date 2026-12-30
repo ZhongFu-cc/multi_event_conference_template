@@ -78,6 +78,15 @@ public interface LegacyMemberService extends IService<LegacyMember> {
 	int markMigrated(List<Long> legacyMemberIds, Long memberId);
 
 	/**
+	 * 會員被刪除時，將轉入此會員的往年資料還原為「尚未轉換」<br>
+	 * 清空 migrated_member_id 與 migrated_at，讓之後重新註冊時可以再次比對
+	 *
+	 * @param memberId 被刪除的會員ID
+	 * @return 被還原的筆數
+	 */
+	int revertMigrated(Long memberId);
+
+	/**
 	 * 匯入往年報名者Excel，同一年份中 身分證字號 或 E-Mail 已存在的資料會略過
 	 *
 	 * @param file

@@ -6,26 +6,34 @@ import java.net.URLEncoder;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.alibaba.excel.EasyExcel;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import tw.com.conference.constants.I18nMessageKey;
 import tw.com.conference.convert.MemberConvert;
 import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.enums.OrderStatusEnum;
+import tw.com.conference.exception.OrderPaymentException;
+import tw.com.conference.helper.AttendeeAdmissionHelper;
+import tw.com.conference.helper.MessageHelper;
 import tw.com.conference.pojo.BO.MemberExcelRaw;
 import tw.com.conference.pojo.DTO.OfflineTransferDTO;
 import tw.com.conference.pojo.VO.EventUnpaidMemberVO;
 import tw.com.conference.pojo.VO.MemberOrderVO;
 import tw.com.conference.pojo.VO.MemberVO;
+import tw.com.conference.pojo.entity.AttendeeEvent;
 import tw.com.conference.pojo.entity.Event;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
@@ -40,6 +48,7 @@ import tw.com.conference.service.MemberTagService;
 import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.OrdersItemService;
 import tw.com.conference.service.OrdersService;
+import tw.com.conference.service.RegistrationGroupService;
 import tw.com.conference.utils.TagNameUtil;
 
 /**
@@ -58,6 +67,9 @@ public class MemberOrderManager {
 	private final AttendeeEventService attendeeEventService;
 	private final OrdersService ordersService;
 	private final OrdersItemService ordersItemService;
+	private final RegistrationGroupService registrationGroupService;
+	private final AttendeeAdmissionHelper attendeeAdmissionHelper;
+	private final MessageHelper messageHelper;
 
 	// --------------------------- 查詢相關 ---------------------------------------
 
@@ -149,11 +161,12 @@ public class MemberOrderManager {
 			return new Page<>(page.getCurrent(), page.getSize(), memberPage.getTotal());
 		}
 
-		// 3.找出這頁會員 含此活動 且 尚未付款成功 的訂單
+		// 3.找出這頁會員 含此活動 且 尚未付款成功 的訂單 (未付款 / 付款待確認 / 付款失敗)
 		Set<Long> pageMemberIds = memberPage.getRecords().stream().map(Member::getMemberId)
 				.collect(Collectors.toSet());
 		List<Orders> unpaidOrders = ordersService.findOrdersByMemberIdsAndStatus(pageMemberIds,
-				List.of(OrderStatusEnum.UNPAID, OrderStatusEnum.PENDING_CONFIRMATION));
+				List.of(OrderStatusEnum.UNPAID, OrderStatusEnum.PENDING_CONFIRMATION,
+						OrderStatusEnum.PAYMENT_FAILED));
 		Map<Long, List<OrdersItem>> itemsByOrderId = ordersItemService
 				.findOrderItemsByOrderIds(unpaidOrders.stream().map(Orders::getOrdersId).toList())
 				.stream()
@@ -227,13 +240,68 @@ public class MemberOrderManager {
 	}
 
 	/**
-	 * 離線/人工 匯款<br>
-	 * 使用者送出確認，等待管理員審核
+	 * 會員刪除自己的未付款訂單<br>
+	 * 會一併刪除報名紀錄並歸還優惠碼額度，會員之後可重新報名<br>
+	 * 團體訂單不適用，需由負責人解除鎖定
 	 *
+	 * @param memberId
+	 * @param ordersId
+	 */
+	@Transactional
+	public void deleteUnpaidOrder(Long memberId, Long ordersId) {
+
+		// 1.只能刪除自己的訂單
+		if (ordersService.getOrders(memberId, ordersId) == null) {
+			throw new OrderPaymentException(messageHelper.get(I18nMessageKey.Payment.ORDER_NOT_FOUND));
+		}
+
+		// 2.團體訂單涵蓋其他成員的報名，需走解除鎖定
+		if (registrationGroupService.getByOrdersId(ordersId) != null) {
+			throw new OrderPaymentException(messageHelper.get(I18nMessageKey.Payment.Group.UNLOCK_REQUIRED));
+		}
+
+		// 3.先取得訂單內的活動，刪除訂單後細項就查不到了
+		List<Long> eventIds = ordersItemService.findOrderItemsByOrderId(ordersId)
+				.stream()
+				.map(OrdersItem::getEventId)
+				.filter(Objects::nonNull)
+				.distinct()
+				.toList();
+
+		// 4.狀態條件直接寫在刪除語句，避免檢查後、刪除前剛好付款成功
+		boolean deleted = ordersService.remove(new LambdaQueryWrapper<Orders>().eq(Orders::getOrdersId, ordersId)
+				.eq(Orders::getMemberId, memberId)
+				.in(Orders::getStatus, OrderStatusEnum.UNPAID, OrderStatusEnum.PAYMENT_FAILED));
+		if (!deleted) {
+			throw new OrderPaymentException(messageHelper.get(I18nMessageKey.Payment.ORDER_NOT_DELETABLE));
+		}
+
+		// 5.歸還優惠碼額度並刪除訂單細項
+		ordersService.deleteOrders(ordersId);
+
+		// 6.刪除未付款的報名紀錄，否則重新報名會被「已報名過此活動」擋下
+		if (!eventIds.isEmpty()) {
+			attendeeEventService.remove(new LambdaQueryWrapper<AttendeeEvent>().eq(AttendeeEvent::getMemberId, memberId)
+					.in(AttendeeEvent::getEventId, eventIds)
+					.eq(AttendeeEvent::getIsPaid, CommonStatusEnum.NO));
+		}
+
+		// 7.已無其他未付訂單時，移除未付款標籤，避免繼續收到催款信
+		attendeeAdmissionHelper.clearUnpaidTagIfSettled(memberId);
+	}
+
+	/**
+	 * 離線/人工 匯款<br>
+	 * 使用者送出確認，等待管理員審核；只能操作自己的訂單
+	 *
+	 * @param memberId           當前登入的會員
 	 * @param offlineTransferDTO
 	 */
-	public void offlineTransfer(OfflineTransferDTO offlineTransferDTO) {
-		Orders order = ordersService.getOrders(offlineTransferDTO.getOrderId());
+	public void offlineTransfer(Long memberId, OfflineTransferDTO offlineTransferDTO) {
+		Orders order = ordersService.getOrders(memberId, offlineTransferDTO.getOrderId());
+		if (order == null) {
+			throw new OrderPaymentException(messageHelper.get(I18nMessageKey.Payment.ORDER_NOT_FOUND));
+		}
 		Member member = memberService.getMember(order.getMemberId());
 
 		// 修改會員卡號末五碼，不管新舊，理論上就是以這個為準

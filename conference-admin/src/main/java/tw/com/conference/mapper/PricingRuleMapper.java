@@ -53,7 +53,9 @@ public interface PricingRuleMapper extends BaseMapper<PricingRule> {
 				.eq(PricingRule::getEventId, eventId)
 				.eq(PricingRule::getNationality, nationality.getValue())
 				.le(PricingRule::getDateFrom, targetTime)
-				.ge(PricingRule::getDateTo, targetTime)
+				// date_to 為 DATE，直接與時間比較會被視為當天 00:00:00，導致最後一天匹配不到
+				// 因此只比對日期，等同結束日有效至 23:59:59
+				.ge(PricingRule::getDateTo, targetTime.toLocalDate())
 
 				// 2. 身份判定：(身份 = 傳入的 ID) OR (身份 IS NULL)
 				.and(wrapper -> wrapper.eq(PricingRule::getMemberTypeId, memberTypeId)

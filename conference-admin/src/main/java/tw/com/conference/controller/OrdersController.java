@@ -6,7 +6,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import tw.com.conference.manager.MemberOrderManager;
 import tw.com.conference.manager.OrderPaymentManager;
 import tw.com.conference.pojo.DTO.OfflineTransferDTO;
-import tw.com.conference.pojo.DTO.addEntityDTO.AddOrderDTO;
 import tw.com.conference.pojo.DTO.putEntityDTO.PutOrdersDTO;
 import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.Orders;
@@ -102,16 +100,6 @@ public class OrdersController {
 		return R.ok(ordersPage);
 	}
 
-	@PostMapping
-	@Operation(summary = "新增單一訂單，尚未開發完成，目前也沒設計除註冊費的加購項")
-	@Parameters({
-			@Parameter(name = "Authorization-member", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
-	@SaCheckLogin(type = StpKit.MEMBER_TYPE)
-	public R<Orders> saveOrders(@RequestBody @Valid AddOrderDTO addOrderDTO) {
-		ordersService.addOrder(addOrderDTO);
-		return R.ok();
-	}
-
 	@PutMapping
 	@Parameters({
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
@@ -122,25 +110,14 @@ public class OrdersController {
 		return R.ok();
 	}
 
-	@PutMapping("owner")
-	@Parameters({
-			@Parameter(name = "Authorization-member", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
-	@SaCheckLogin(type = StpKit.MEMBER_TYPE)
-	@Operation(summary = "修改訂單For會員本人，尚未開發完成，目前也沒設計除註冊費的加購項")
-	public R<Orders> updateOrdersByOwner(@RequestBody @Valid PutOrdersDTO putOrdersDTO) {
-		Member memberCache = memberService.getMemberInfo();
-		ordersService.updateOrders(putOrdersDTO);
-		return R.ok();
-	}
-
 	@DeleteMapping("owner/{id}")
 	@Parameters({
 			@Parameter(name = "Authorization-member", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
-	@Operation(summary = "刪除訂單For會員本人，尚未開發完成，目前也沒設計除註冊費的加購項")
+	@Operation(summary = "會員刪除自己的未付款訂單", description = "僅限「未付款」或「付款失敗」的個人訂單; 會一併取消報名並歸還優惠碼額度, 之後可重新報名<br>" + "團體訂單請改用解除鎖定")
 	@SaCheckLogin(type = StpKit.MEMBER_TYPE)
 	public R<Orders> deleteOrders(@PathVariable("id") Long ordersId) {
 		Member memberCache = memberService.getMemberInfo();
-		ordersService.deleteOrders(memberCache.getMemberId(), ordersId);
+		memberOrderManager.deleteUnpaidOrder(memberCache.getMemberId(), ordersId);
 		return R.ok();
 	}
 
@@ -159,10 +136,11 @@ public class OrdersController {
 	@PutMapping("offline-transfer")
 	@Parameters({
 		@Parameter(name = "Authorization-member", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
-	@Operation(summary = "離線/人工匯款，使用者表示繳費等待管理者確認(舊)")
+	@Operation(summary = "離線/人工匯款，使用者表示繳費等待管理者確認")
 	@SaCheckLogin(type = StpKit.MEMBER_TYPE)
 	public R<Void> offlineTransfer(@RequestBody @Valid OfflineTransferDTO offlineTransferDTO) {
-		memberOrderManager.offlineTransfer(offlineTransferDTO);
+		Member memberCache = memberService.getMemberInfo();
+		memberOrderManager.offlineTransfer(memberCache.getMemberId(), offlineTransferDTO);
 		return R.ok();
 
 	}

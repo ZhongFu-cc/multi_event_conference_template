@@ -73,6 +73,8 @@ public class GlobalExceptionHandler {
 	 * 自定義優惠碼相關的業務邏輯錯誤<br>
 	 * 例如: 碼不存在、已過期、額度用完、不適用於所選活動
 	 */
+	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = PromoCodeException.class)
 	public R<Map<String, Object>> promoCodeException(PromoCodeException exception) {
 		String message = exception.getMessage();
@@ -115,10 +117,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = ScheduleEmailTaskException.class)
 	public R<Map<String, Object>> scheduleEmailTaskException(ScheduleEmailTaskException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -128,10 +131,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = PaperReviewerFileException.class)
 	public R<Map<String, Object>> paperReviewerFileException(PaperReviewerFileException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -141,10 +145,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = PaperFileException.class)
 	public R<Map<String, Object>> paperFileException(PaperFileException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -154,10 +159,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(value = ImportExcelException.class)
 	public R<Map<String, Object>> importExcelException(ImportExcelException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(400, message);
 	}
 
 	/**
@@ -167,10 +173,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = CheckinRecordException.class)
 	public R<Map<String, Object>> checkinRecordException(CheckinRecordException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -180,10 +187,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = EmailException.class)
 	public R<Map<String, Object>> emailException(EmailException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -193,10 +201,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.GONE)
 	@ExceptionHandler(value = RedisKeyException.class)
 	public R<Map<String, Object>> redisKeyException(RedisKeyException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(410, message);
 	}
 
 	/**
@@ -206,10 +215,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = PaperAbstractsException.class)
 	public R<Map<String, Object>> paperAbstractsException(PaperAbstractsException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -219,10 +229,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.NOT_FOUND)
 	@ExceptionHandler(value = ForgetPasswordException.class)
 	public R<Map<String, Object>> forgetPasswordException(ForgetPasswordException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(404, message);
 	}
 
 	/**
@@ -232,10 +243,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = OrderPaymentException.class)
 	public R<Map<String, Object>> orderPaymentException(OrderPaymentException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -245,10 +257,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = PaperClosedException.class)
 	public R<Map<String, Object>> paperClosedException(PaperClosedException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -258,10 +271,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = RegistrationClosedException.class)
 	public R<Map<String, Object>> registrationClosedException(RegistrationClosedException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -271,10 +285,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = RegisteredAlreadyExistsException.class)
 	public R<Map<String, Object>> registeredAlreadyExistsException(RegisteredAlreadyExistsException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -284,10 +299,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(value = RegistrationInfoException.class)
 	public R<Map<String, Object>> registrationInfoException(RegistrationInfoException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(400, message);
 	}
 
 	/**
@@ -297,10 +313,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(value = AccountPasswordWrongException.class)
 	public R<Map<String, Object>> accountPasswordWrongException(AccountPasswordWrongException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(400, message);
 	}
 
 	/**
@@ -311,6 +328,7 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = LegacyMemberFoundException.class)
 	public R<LegacyMemberFoundVO> legacyMemberFoundException(LegacyMemberFoundException exception) {
 		return R.warn(exception.getMessage(), new LegacyMemberFoundVO(exception.getMaskedEmail()));
@@ -323,10 +341,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(value = LegacyMemberActivateException.class)
 	public R<Map<String, Object>> legacyMemberActivateException(LegacyMemberActivateException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(400, message);
 	}
 
 	/**
@@ -336,10 +355,11 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.CONFLICT)
 	@ExceptionHandler(value = MemberException.class)
 	public R<Map<String, Object>> memberException(MemberException exception) {
 		String message = exception.getMessage();
-		return R.fail(500, message);
+		return R.fail(409, message);
 	}
 
 	/**
@@ -349,6 +369,7 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
 	@ExceptionHandler(value = SysChunkFileException.class)
 	public R<Map<String, Object>> sysChunkFileException(SysChunkFileException exception) {
 		String message = exception.getMessage();
@@ -362,6 +383,7 @@ public class GlobalExceptionHandler {
 	 * @return
 	 */
 	@ResponseBody
+	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
 	@ExceptionHandler(value = SettingException.class)
 	public R<Map<String, Object>> settingException(SettingException exception) {
 		String message = exception.getMessage();

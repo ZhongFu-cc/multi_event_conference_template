@@ -3,6 +3,7 @@ package tw.com.conference.service.impl;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +45,9 @@ import tw.com.conference.utils.CountryUtil;
 @RequiredArgsConstructor
 public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, LegacyMember>
 		implements LegacyMemberService {
+
+	/** 民國年與西元年的差距 */
+	private static final int ROC_YEAR_OFFSET = 1911;
 
 	private final LegacyMemberConvert legacyMemberConvert;
 
@@ -139,7 +143,21 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 				.isNull(LegacyMember::getMigratedMemberId)
 				.set(LegacyMember::getMigratedMemberId, memberId)
 				.set(LegacyMember::getMigratedAt, LocalDateTime.now());
-		return baseMapper.update(wrapper);
+		// 傳入空實體，讓 update_by / update_date 自動填充生效 (entity 為 null 時不會觸發)
+		return baseMapper.update(new LegacyMember(), wrapper);
+	}
+
+	@Override
+	public int revertMigrated(Long memberId) {
+		if (memberId == null) {
+			return 0;
+		}
+		LambdaUpdateWrapper<LegacyMember> wrapper = new LambdaUpdateWrapper<>();
+		wrapper.eq(LegacyMember::getMigratedMemberId, memberId)
+				.set(LegacyMember::getMigratedMemberId, null)
+				.set(LegacyMember::getMigratedAt, null);
+		// 傳入空實體，讓 update_by / update_date 自動填充生效 (entity 為 null 時不會觸發)
+		return baseMapper.update(new LegacyMember(), wrapper);
 	}
 
 	@Override
@@ -166,6 +184,7 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 
 				try {
 					LegacyMember legacyMember = legacyMemberConvert.excelToEntity(row);
+					legacyMember.setSourceYear(toGregorianYear(legacyMember.getSourceYear()));
 					legacyMember.setIdCard(StringUtils.trimToNull(legacyMember.getIdCard()));
 					legacyMember.setEmail(StringUtils.trimToNull(legacyMember.getEmail()));
 
@@ -233,6 +252,21 @@ public class LegacyMemberServiceImpl extends ServiceImpl<LegacyMemberMapper, Leg
 		}).sheet().doRead();
 
 		return result;
+	}
+
+	/**
+	 * 資料來源年份統一為西元年，小於 1911 視為民國年並自動換算 (115 -> 2026)<br>
+	 * 年份為必填，否則無法判斷哪一筆往年資料最新
+	 */
+	private Integer toGregorianYear(Integer year) {
+		if (year == null) {
+			throw new IllegalArgumentException("資料來源年份為必填");
+		}
+		int gregorianYear = year > 0 && year < ROC_YEAR_OFFSET ? year + ROC_YEAR_OFFSET : year;
+		if (gregorianYear <= ROC_YEAR_OFFSET || gregorianYear > Year.now().getValue()) {
+			throw new IllegalArgumentException("資料來源年份不正確: " + year + "，請填寫西元年");
+		}
+		return gregorianYear;
 	}
 
 	/**

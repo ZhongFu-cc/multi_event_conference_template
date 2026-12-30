@@ -147,18 +147,6 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersMapper, Orders> impleme
 	}
 
 	@Override
-	public void deleteOrders(Long memberId, Long ordersId) {
-		// 1.查詢memberId 和 orderId符合的訂單
-		LambdaQueryWrapper<Orders> ordersQueryWrapper = new LambdaQueryWrapper<>();
-		ordersQueryWrapper.eq(Orders::getMemberId, memberId).eq(Orders::getOrdersId, ordersId);
-		Orders order = baseMapper.selectOne(ordersQueryWrapper);
-
-		// 2.刪除訂單及其細項
-		this.deleteOrders(order.getOrdersId());
-
-	}
-
-	@Override
 	public void deleteOrdersList(List<Long> ordersIds) {
 		for (Long orderId : ordersIds) {
 			this.deleteOrders(orderId);
