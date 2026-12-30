@@ -17,6 +17,9 @@ public class AddOrderItemDTO {
 	@Schema(description = "活動事件ID")
 	private Long eventId;
 
+	@Schema(description = "下單時套用的價格規則ID; null = 免費報名且當下無符合的規則")
+	private Long pricingRuleId;
+
 	@Schema(description = "此細項所屬的會員ID; 個人訂單不填, 團體訂單為各成員")
 	private Long memberId;
 	

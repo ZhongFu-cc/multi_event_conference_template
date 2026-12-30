@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.enums.NationalityEnum;
 import tw.com.conference.exception.EventException;
+import tw.com.conference.exception.PricingRuleException;
 import tw.com.conference.pojo.VO.PriceDashboardVO;
 import tw.com.conference.pojo.VO.PriceDashboardVO.PriceRowVO;
 import tw.com.conference.pojo.VO.PriceDashboardVO.PriceTableVO;
@@ -19,6 +20,7 @@ import tw.com.conference.pojo.entity.PricingRule;
 import tw.com.conference.service.DiscountPackageItemService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.MemberTypeService;
+import tw.com.conference.service.OrdersItemService;
 import tw.com.conference.service.PricingRuleService;
 import tw.com.conference.service.PromoCodeEventService;
 
@@ -31,6 +33,7 @@ public class EventPriceRuleManager {
 	private final PricingRuleService pricingRuleService;
 	private final DiscountPackageItemService discountPackageItemService;
 	private final PromoCodeEventService promoCodeEventService;
+	private final OrdersItemService ordersItemService;
 
 	/**
 	 * 構建價格表
@@ -112,6 +115,25 @@ public class EventPriceRuleManager {
 		return vo;
 
 	};
+
+	/**
+	 * 刪除單一價格規則<br>
+	 * 已被訂單使用的規則不可刪除，否則無法追溯訂單金額的來源
+	 *
+	 * @param pricingRuleId
+	 */
+	public void removePricingRule(Long pricingRuleId) {
+
+		if (pricingRuleService.get(pricingRuleId) == null) {
+			throw new PricingRuleException("價格規則不存在");
+		}
+
+		if (ordersItemService.existsByPricingRuleId(pricingRuleId)) {
+			throw new PricingRuleException("此價格規則已被訂單使用，無法刪除");
+		}
+
+		pricingRuleService.remove(pricingRuleId);
+	}
 
 	/**
 	 * 刪除活動事件，包含相關的組合優惠、價格策略等...

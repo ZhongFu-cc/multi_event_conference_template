@@ -106,12 +106,12 @@ public class PricingRuleController {
 	}
 
 	@DeleteMapping("{id}")
-	@Operation(summary = "刪除單一價格規則")
+	@Operation(summary = "刪除單一價格規則", description = "僅限尚未被任何訂單使用的規則")
 	@Parameters({
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@SaCheckRole("super-admin")
 	public R<Void> deletePricingRule(@PathVariable("id") Long pricingRuleId) {
-		pricingRuleService.remove(pricingRuleId);
+		eventPriceRuleManager.removePricingRule(pricingRuleId);
 		return R.ok();
 	}
 

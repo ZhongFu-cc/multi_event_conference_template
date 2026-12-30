@@ -204,6 +204,7 @@ public class RegistrationEventManager {
 			AddOrderItemDTO addOrderItemDTO = new AddOrderItemDTO();
 			addOrderItemDTO.setOrdersId(orderId);
 			addOrderItemDTO.setEventId(eventId);
+			addOrderItemDTO.setPricingRuleId(amounts.getPricingRuleByEventId().get(eventId).getPricingRuleId());
 			addOrderItemDTO.setProductType(OrderConstants.PRODUCT_TYPE_EVENT);
 			addOrderItemDTO.setProductName(event.getTitle());
 			addOrderItemDTO.setQuantity(1);

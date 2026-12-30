@@ -22,6 +22,14 @@ public interface OrdersItemService extends IService<OrdersItem> {
 	List<OrdersItem> findOrderItemsByEventId(Long eventId);
 
 	/**
+	 * 價格規則是否已被訂單使用 (不含已刪除的訂單)
+	 *
+	 * @param pricingRuleId
+	 * @return
+	 */
+	boolean existsByPricingRuleId(Long pricingRuleId);
+
+	/**
 	 * 查詢多張訂單的所有細項
 	 *
 	 * @param orderIds

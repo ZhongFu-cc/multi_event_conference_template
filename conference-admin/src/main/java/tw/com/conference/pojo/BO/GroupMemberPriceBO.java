@@ -2,6 +2,8 @@ package tw.com.conference.pojo.BO;
 
 import java.math.BigDecimal;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -20,6 +22,10 @@ public class GroupMemberPriceBO {
 
 	@Schema(description = "會員身分 (中文)")
 	private String memberTypeLabel;
+
+	/** 套用的價格規則ID，僅供建立訂單細項使用，不回傳前端 */
+	@JsonIgnore
+	private Long pricingRuleId;
 
 	@Schema(description = "原價")
 	private BigDecimal originalPrice;

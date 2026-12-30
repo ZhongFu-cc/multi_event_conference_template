@@ -402,6 +402,7 @@ public class RegistrationGroupManager {
 				AddOrderItemDTO addOrderItemDTO = new AddOrderItemDTO();
 				addOrderItemDTO.setOrdersId(ordersId);
 				addOrderItemDTO.setEventId(event.getEventId());
+				addOrderItemDTO.setPricingRuleId(memberPrice.getPricingRuleId());
 				addOrderItemDTO.setMemberId(memberPrice.getMemberId());
 				addOrderItemDTO.setProductType(OrderConstants.PRODUCT_TYPE_EVENT);
 				addOrderItemDTO.setProductName(event.getTitle() + " - " + memberPrice.getMemberName());
@@ -514,6 +515,7 @@ public class RegistrationGroupManager {
 			memberPrice.setMemberId(member.getMemberId());
 			memberPrice.setMemberName(this.displayName(member));
 			memberPrice.setMemberTypeLabel(memberType.getLabelZh());
+			memberPrice.setPricingRuleId(pricingRule.getPricingRuleId());
 			memberPrice.setOriginalPrice(pricingRule.getAmount());
 			memberPrices.add(memberPrice);
 		}
