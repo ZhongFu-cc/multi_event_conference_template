@@ -49,7 +49,7 @@ public class MemberType implements Serializable {
 	@TableField("label_en")
 	private String labelEn;
 
-	@Schema(description = "註冊選擇此身分時，是否需比對學會名單；不在名單內則進入待審核")
+	@Schema(description = "註冊選擇此身分時，是否需比對學會名單；不在名單內、或名單上的身分代號與此 code 不同則進入待審核")
 	@TableField("require_review")
 	private CommonStatusEnum requireReview;
 

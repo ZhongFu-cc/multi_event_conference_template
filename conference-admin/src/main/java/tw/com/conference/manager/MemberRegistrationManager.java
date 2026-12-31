@@ -50,7 +50,7 @@ public class MemberRegistrationManager {
 	/**
 	 * 註冊功能,新增網站會員<br>
 	 * 註冊本身不產生訂單，會員之後再自行選擇活動報名 (見 {@link RegistrationEventManager})<br>
-	 * 選擇需審核的身分、但不在學會名單內時，仍可註冊與登入，但審核完成前不可報名活動
+	 * 選擇需審核的身分、但不在學會名單內或與名單上的身分不同時，仍可註冊與登入，但審核完成前不可報名活動
 	 *
 	 * @param addMemberDTO
 	 * @return
@@ -93,11 +93,11 @@ public class MemberRegistrationManager {
 	}
 
 	/**
-	 * 決定註冊後的審核狀態：所選身分不需審核、或身分證字號在學會名單內則直接通過，其餘待審核
+	 * 決定註冊後的審核狀態：所選身分不需審核、或學會名單上的身分與所選身分相同則直接通過，其餘待審核
 	 */
 	private MemberReviewStatusEnum resolveReviewStatus(MemberType memberType, String idCard) {
 		if (!CommonStatusEnum.YES.equals(memberType.getRequireReview())
-				|| societyMemberService.existsByIdCard(idCard)) {
+				|| societyMemberService.matchesMemberType(idCard, memberType.getCode())) {
 			return MemberReviewStatusEnum.APPROVED;
 		}
 		return MemberReviewStatusEnum.PENDING;

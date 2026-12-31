@@ -196,7 +196,7 @@ public class MemberController {
 	}
 
 	@PostMapping
-	@Operation(summary = "新增單一會員，也就是註冊功能", description = "所選身分需審核、且身分證字號不在學會名單內時，註冊後為待審核<br>"
+	@Operation(summary = "新增單一會員，也就是註冊功能", description = "所選身分需審核、且身分證字號不在學會名單內、或與名單上的身分不同時，註冊後為待審核<br>"
 			+ "審核狀態請看 GET /member/owner 的 reviewStatus，pending 時不可報名活動")
 	public R<SaTokenInfo> saveMember(@RequestBody @Valid AddMemberDTO addMemberDTO) throws RegistrationInfoException {
 		// 透過key 獲取redis中的驗證碼

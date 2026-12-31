@@ -18,7 +18,7 @@ public enum MemberReviewStatusEnum {
 	/** 審核通過，或所選身分不需審核 */
 	APPROVED("approved", "通過"),
 
-	/** 不在學會名單內，待後台審核 */
+	/** 不在學會名單內，或與名單上的身分不同，待後台審核 */
 	PENDING("pending", "待審核"),
 
 	/** 審核不通過，已改為後台指定的身分 */

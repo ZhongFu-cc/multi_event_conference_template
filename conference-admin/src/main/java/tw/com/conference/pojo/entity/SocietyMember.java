@@ -17,7 +17,7 @@ import lombok.Setter;
 /**
  * <p>
  * 學會會員名單<br>
- * 由學會提供、後台匯入，會員註冊時以身分證字號比對
+ * 由學會提供、後台匯入，會員註冊時以身分證字號與身分代號比對
  * </p>
  */
 @Getter
@@ -43,6 +43,10 @@ public class SocietyMember implements Serializable {
 	@Schema(description = "學會會員編號")
 	@TableField("organization_number")
 	private String organizationNumber;
+
+	@Schema(description = "會員身分代號，對應 member_type 的 code")
+	@TableField("member_type_code")
+	private String memberTypeCode;
 
 	@Schema(description = "備註")
 	@TableField("remark")

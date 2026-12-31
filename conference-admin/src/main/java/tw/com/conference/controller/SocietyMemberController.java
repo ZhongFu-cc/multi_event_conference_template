@@ -80,7 +80,7 @@ public class SocietyMemberController {
 
 	@PostMapping("import-excel")
 	@Operation(summary = "匯入學會會員名單Excel", description = "格式請參考 GET /society-member/download-template<br>"
-			+ "身分證字號必填，已存在的資料會略過並列在失敗清單<br>" + "只影響之後的註冊，不會自動通過已在待審核的會員")
+			+ "身分證字號與會員身分代號必填，代號需為 member_type 已設定的 code<br>" + "已存在的資料會略過並列在失敗清單<br>" + "只影響之後的註冊，不會自動通過已在待審核的會員")
 	@Parameters({
 			@Parameter(name = "Authorization", description = "請求頭token,token-value開頭必須為Bearer ", required = true, in = ParameterIn.HEADER) })
 	@SaCheckRole("super-admin")

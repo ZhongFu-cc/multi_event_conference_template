@@ -17,6 +17,10 @@ public class AddSocietyMemberDTO {
 	@Schema(description = "學會會員編號")
 	private String organizationNumber;
 
+	@NotBlank
+	@Schema(description = "會員身分代號，需為 member_type 已設定的 code")
+	private String memberTypeCode;
+
 	@Schema(description = "備註")
 	private String remark;
 

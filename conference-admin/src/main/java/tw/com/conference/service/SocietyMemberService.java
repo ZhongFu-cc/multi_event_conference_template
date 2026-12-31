@@ -23,12 +23,13 @@ import tw.com.conference.pojo.entity.SocietyMember;
 public interface SocietyMemberService extends IService<SocietyMember> {
 
 	/**
-	 * 身分證字號是否在學會名單內 (忽略前後空白與大小寫)
+	 * 身分證字號是否在學會名單內，且名單上的身分代號與傳入的相同 (忽略前後空白與大小寫)
 	 *
-	 * @param idCard 為空時視為不在名單內
+	 * @param idCard         為空時視為不符
+	 * @param memberTypeCode 會員身分的 code，為空時視為不符
 	 * @return
 	 */
-	boolean existsByIdCard(String idCard);
+	boolean matchesMemberType(String idCard, String memberTypeCode);
 
 	/**
 	 * 根據查詢條件，獲取學會名單(分頁)
@@ -40,21 +41,21 @@ public interface SocietyMemberService extends IService<SocietyMember> {
 	IPage<SocietyMember> getSocietyMemberPage(Page<SocietyMember> page, String queryText);
 
 	/**
-	 * 新增單筆學會名單，身分證字號已存在時拋出 MemberException
+	 * 新增單筆學會名單，身分證字號已存在、或身分代號不存在時拋出 MemberException
 	 *
 	 * @param addSocietyMemberDTO
 	 */
 	void addSocietyMember(AddSocietyMemberDTO addSocietyMemberDTO);
 
 	/**
-	 * 更新單筆學會名單，資料不存在或身分證字號與其他筆重複時拋出 MemberException
+	 * 更新單筆學會名單，資料不存在、身分證字號與其他筆重複、或身分代號不存在時拋出 MemberException
 	 *
 	 * @param putSocietyMemberDTO
 	 */
 	void updateSocietyMember(PutSocietyMemberDTO putSocietyMemberDTO);
 
 	/**
-	 * 匯入學會名單Excel，身分證字號已存在的資料會略過
+	 * 匯入學會名單Excel，身分證字號已存在、或身分代號不存在的資料會略過
 	 *
 	 * @param file
 	 * @return

@@ -19,6 +19,9 @@ public class SocietyMemberExcel {
 	@ExcelProperty("學會會員編號")
 	private String organizationNumber;
 
+	@ExcelProperty("會員身分代號(code)")
+	private String memberTypeCode;
+
 	@ExcelProperty("備註")
 	private String remark;
 

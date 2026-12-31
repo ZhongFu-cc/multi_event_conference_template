@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ import tw.com.conference.pojo.DTO.putEntityDTO.PutSocietyMemberDTO;
 import tw.com.conference.pojo.VO.ImportResultVO;
 import tw.com.conference.pojo.entity.SocietyMember;
 import tw.com.conference.pojo.excelPojo.SocietyMemberExcel;
+import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.SocietyMemberService;
 
 /**
@@ -45,6 +48,7 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 		implements SocietyMemberService {
 
 	private final SocietyMemberConvert societyMemberConvert;
+	private final MemberTypeService memberTypeService;
 
 	/**
 	 * 匯入與比對共用的正規化：去除前後空白並轉大寫，空字串視為 null
@@ -53,8 +57,49 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 		return StringUtils.upperCase(StringUtils.trimToNull(idCard), Locale.ROOT);
 	}
 
+	/**
+	 * 身分代號的正規化：去除前後空白並轉小寫，空字串視為 null
+	 */
+	private static String normalizeCode(String code) {
+		return StringUtils.lowerCase(StringUtils.trimToNull(code), Locale.ROOT);
+	}
+
+	/**
+	 * 目前 member_type 已設定的所有 code (已正規化)
+	 */
+	private Set<String> getMemberTypeCodes() {
+		return memberTypeService.list()
+				.stream()
+				.map(memberType -> normalizeCode(memberType.getCode()))
+				.filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+	}
+
+	/**
+	 * 身分代號必須是 member_type 已設定的 code
+	 */
+	private void requireMemberTypeCodeExists(String memberTypeCode) {
+		if (memberTypeCode == null || !this.getMemberTypeCodes().contains(memberTypeCode)) {
+			throw new MemberException("會員身分代號不存在: " + memberTypeCode);
+		}
+	}
+
 	@Override
-	public boolean existsByIdCard(String idCard) {
+	public boolean matchesMemberType(String idCard, String memberTypeCode) {
+		String normalizedIdCard = normalizeIdCard(idCard);
+		String normalizedCode = normalizeCode(memberTypeCode);
+		if (normalizedIdCard == null || normalizedCode == null) {
+			return false;
+		}
+		LambdaQueryWrapper<SocietyMember> wrapper = new LambdaQueryWrapper<>();
+		wrapper.eq(SocietyMember::getIdCard, normalizedIdCard).eq(SocietyMember::getMemberTypeCode, normalizedCode);
+		return baseMapper.selectCount(wrapper) > 0;
+	}
+
+	/**
+	 * 身分證字號是否已在名單內，匯入時檢查重複用
+	 */
+	private boolean existsByIdCard(String idCard) {
 		String normalized = normalizeIdCard(idCard);
 		if (normalized == null) {
 			return false;
@@ -81,6 +126,8 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 	public void addSocietyMember(AddSocietyMemberDTO addSocietyMemberDTO) {
 		SocietyMember societyMember = societyMemberConvert.addDTOToEntity(addSocietyMemberDTO);
 		societyMember.setIdCard(normalizeIdCard(societyMember.getIdCard()));
+		societyMember.setMemberTypeCode(normalizeCode(societyMember.getMemberTypeCode()));
+		this.requireMemberTypeCodeExists(societyMember.getMemberTypeCode());
 		this.requireIdCardUnique(societyMember);
 		baseMapper.insert(societyMember);
 	}
@@ -89,6 +136,8 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 	public void updateSocietyMember(PutSocietyMemberDTO putSocietyMemberDTO) {
 		SocietyMember societyMember = societyMemberConvert.putDTOToEntity(putSocietyMemberDTO);
 		societyMember.setIdCard(normalizeIdCard(societyMember.getIdCard()));
+		societyMember.setMemberTypeCode(normalizeCode(societyMember.getMemberTypeCode()));
+		this.requireMemberTypeCodeExists(societyMember.getMemberTypeCode());
 		this.requireIdCardUnique(societyMember);
 		if (baseMapper.updateById(societyMember) == 0) {
 			throw new MemberException("查無此筆學會名單資料");
@@ -114,6 +163,9 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 		// 統一返回結果的對象
 		ImportResultVO result = new ImportResultVO();
 
+		// 先取得所有身分代號，避免逐行查詢
+		Set<String> memberTypeCodes = this.getMemberTypeCodes();
+
 		EasyExcel.read(file.getInputStream(), SocietyMemberExcel.class, new ReadListener<SocietyMemberExcel>() {
 
 			// 批次數量
@@ -136,6 +188,14 @@ public class SocietyMemberServiceImpl extends ServiceImpl<SocietyMemberMapper, S
 
 					if (societyMember.getIdCard() == null) {
 						throw new IllegalArgumentException("身分證字號為必填");
+					}
+
+					societyMember.setMemberTypeCode(normalizeCode(row.getMemberTypeCode()));
+					if (societyMember.getMemberTypeCode() == null) {
+						throw new IllegalArgumentException("會員身分代號為必填");
+					}
+					if (!memberTypeCodes.contains(societyMember.getMemberTypeCode())) {
+						throw new IllegalArgumentException("會員身分代號不存在: " + societyMember.getMemberTypeCode());
 					}
 					if (!seenIdCards.add(societyMember.getIdCard())) {
 						throw new IllegalArgumentException("檔案內重複的身分證字號，已略過");

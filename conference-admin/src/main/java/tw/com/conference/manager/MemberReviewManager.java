@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.convert.MemberConvert;
-import tw.com.conference.enums.CommonStatusEnum;
 import tw.com.conference.enums.MemberReviewStatusEnum;
 import tw.com.conference.exception.MemberException;
 import tw.com.conference.helper.TagAssignmentHelper;
@@ -23,7 +22,7 @@ import tw.com.conference.service.TagService;
 
 /**
  * 後台審核會員身分<br>
- * 註冊時選了需審核的身分、但不在學會名單內的會員，需由後台決定最終身分後才能報名活動
+ * 註冊時選了需審核的身分、但不在學會名單內或與名單上的身分不同的會員，需由後台決定最終身分後才能報名活動
  */
 @Component
 @RequiredArgsConstructor
@@ -79,15 +78,12 @@ public class MemberReviewManager {
 	}
 
 	/**
-	 * 審核不通過時必須指定新身分，且不可又是需審核的身分
+	 * 審核不通過時必須指定新身分，可為任何身分
 	 */
 	private MemberType resolveRejectedMemberType(Long memberTypeId) {
 		MemberType memberType = memberTypeId == null ? null : memberTypeService.get(memberTypeId);
 		if (memberType == null) {
 			throw new MemberException("審核不通過時，需指定新的會員身分");
-		}
-		if (CommonStatusEnum.YES.equals(memberType.getRequireReview())) {
-			throw new MemberException("審核不通過時，不可指定需審核的會員身分");
 		}
 		return memberType;
 	}
