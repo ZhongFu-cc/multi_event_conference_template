@@ -1,6 +1,7 @@
 package tw.com.conference.pojo.VO;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -67,5 +68,8 @@ public class EventVO {
 	
 	@Schema(description = "是否處於可報名狀態;0=否,1=是")
 	private CommonStatusEnum isAvailable;
+
+	@Schema(description = "與此活動互斥、不可同時報名的活動事件IDs; 沒有則為空列表")
+	private Set<Long> exclusiveEventIds;
 	
 }

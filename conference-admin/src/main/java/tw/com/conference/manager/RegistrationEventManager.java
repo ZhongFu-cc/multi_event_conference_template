@@ -2,8 +2,10 @@ package tw.com.conference.manager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,7 +13,6 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.constants.I18nMessageKey;
@@ -25,9 +26,11 @@ import tw.com.conference.exception.PricingRuleException;
 import tw.com.conference.exception.PromoCodeException;
 import tw.com.conference.helper.AttendeeAdmissionHelper;
 import tw.com.conference.helper.CalculateDiscountHelper;
+import tw.com.conference.helper.EventCapacityHelper;
 import tw.com.conference.helper.PromoCodeHelper;
 import tw.com.conference.helper.MemberReviewHelper;
 import tw.com.conference.helper.MessageHelper;
+import tw.com.conference.helper.RegistrationLockHelper;
 import tw.com.conference.pojo.BO.AppliedDiscountBO;
 import tw.com.conference.pojo.BO.CalculateResultBO;
 import tw.com.conference.pojo.BO.EventPriceBO;
@@ -43,6 +46,7 @@ import tw.com.conference.pojo.entity.Member;
 import tw.com.conference.pojo.entity.MemberType;
 import tw.com.conference.pojo.entity.PricingRule;
 import tw.com.conference.service.AttendeeEventService;
+import tw.com.conference.service.EventExclusiveGroupService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.OrdersItemService;
@@ -73,6 +77,9 @@ public class RegistrationEventManager {
 	private final PromoCodeHelper promoCodeHelper;
 	private final PromoCodeService promoCodeService;
 	private final PromoCodeRedemptionService promoCodeRedemptionService;
+	private final EventExclusiveGroupService eventExclusiveGroupService;
+	private final RegistrationLockHelper registrationLockHelper;
+	private final EventCapacityHelper eventCapacityHelper;
 
 	/**
 	 * 獲取當下可報名的Event<br>
@@ -88,6 +95,9 @@ public class RegistrationEventManager {
 
 		LocalDateTime now = LocalDateTime.now();
 
+		// 一次查出互斥對照，供前端反灰不可同時選擇的活動
+		Map<Long, Set<Long>> exclusiveEventIdMap = eventExclusiveGroupService.getExclusiveEventIdMap();
+
 		// 2.遍歷活動進行過濾，根據資格設定 isAvailable
 		return allEvents.stream().map(event -> {
 			EventVO eventVO = eventConvert.entityToVO(event);
@@ -95,6 +105,8 @@ public class RegistrationEventManager {
 			// 2-1直接查當前人數 
 			long currentCount = attendeeEventService.countByEventId(event.getEventId());
 			eventVO.setCurrentCount(currentCount);
+			eventVO.setExclusiveEventIds(
+					exclusiveEventIdMap.getOrDefault(event.getEventId(), Collections.emptySet()));
 
 			// 2-2判斷狀態
 			// 限制人數不為0時,且當前人數大於限制人數
@@ -141,14 +153,14 @@ public class RegistrationEventManager {
 	 * @param isFree   是否為免費訂單 (全額折抵, 直接付款完成)
 	 * @return
 	 */
-	@Transactional
 	public EventOrderVO registerEvents(Member member, List<Long> eventIds, boolean isFree) {
 		return this.registerEvents(member, eventIds, null, isFree);
 	}
 
 	/**
 	 * 報名活動的核心流程 (可帶優惠碼)<br>
-	 * 解析價格規則 → 套用折扣(優惠碼或組合優惠，擇一) → 建立訂單與細項 → 建立報名紀錄 → (若已付清) 成為與會者
+	 * 解析價格規則 → 套用折扣(優惠碼或組合優惠，擇一) → 建立訂單與細項 → 建立報名紀錄 → (若已付清) 成為與會者<br>
+	 * 先取得鎖再開啟交易：會員鎖避免同時送出兩個互斥 (或相同) 活動時都通過檢查，活動鎖避免名額超賣
 	 *
 	 * @param member    會員
 	 * @param eventIds  要報名的活動
@@ -156,13 +168,25 @@ public class RegistrationEventManager {
 	 * @param isFree    是否為免費訂單 (全額折抵, 直接付款完成)
 	 * @return
 	 */
-	@Transactional
 	public EventOrderVO registerEvents(Member member, List<Long> eventIds, String promoCode, boolean isFree) {
 
 		// 如果沒有活動則返回
 		if (eventIds == null || eventIds.isEmpty()) {
 			return null;
 		}
+
+		// 免費報名由後台操作，不受名額限制，不需活動鎖
+		List<String> lockKeys = new ArrayList<>();
+		if (!isFree) {
+			lockKeys.addAll(eventCapacityHelper.getLockKeys(eventIds));
+		}
+		lockKeys.add(registrationLockHelper.memberLockKey(member.getMemberId()));
+
+		return registrationLockHelper.withLocksInTransaction(lockKeys,
+				() -> this.doRegisterEvents(member, eventIds, promoCode, isFree));
+	}
+
+	private EventOrderVO doRegisterEvents(Member member, List<Long> eventIds, String promoCode, boolean isFree) {
 
 		// 待審核的會員身分未定，金額也未定，不可建立訂單; 免費報名由後台操作，不受審核限制
 		if (!isFree) {
@@ -287,6 +311,16 @@ public class RegistrationEventManager {
 			}
 		}
 
+		// 互斥活動只能擇一：同時檢查「這次一起選的」與「已報名的」
+		this.validateExclusiveEvents(eventIds, registeredEventIds);
+
+		// 名額檢查; 後台新增會員與現場報到由工作人員決定是否加收，不受限制
+		if (!isFree) {
+			for (Long eventId : eventIds) {
+				eventCapacityHelper.requireCapacity(eventId, Collections.frequency(eventIds, eventId));
+			}
+		}
+
 		// 先獲取會員身分
 		MemberType memberType = memberTypeService.get(member.getMemberTypeId());
 		// 獲取會員國籍
@@ -369,6 +403,29 @@ public class RegistrationEventManager {
 		amounts.setAppliedDiscounts(calculateResult.getAppliedDiscounts());
 
 		return amounts;
+	}
+
+	/**
+	 * 校驗要報名的活動之間、以及與已報名的活動之間，沒有互斥
+	 *
+	 * @param eventIds           要報名的活動
+	 * @param registeredEventIds 已報名的活動 (含未付款)
+	 */
+	private void validateExclusiveEvents(List<Long> eventIds, Set<Long> registeredEventIds) {
+
+		Set<Long> occupiedEventIds = new HashSet<>(registeredEventIds);
+		occupiedEventIds.addAll(eventIds);
+
+		for (Long eventId : eventIds) {
+			for (Long exclusiveEventId : eventExclusiveGroupService.findExclusiveEventIds(eventId)) {
+				if (occupiedEventIds.contains(exclusiveEventId)) {
+					// 轉型為 Object，避免對應到 get(key, defaultMessage, args)
+					throw new EventException(messageHelper.get(I18nMessageKey.Registration.EVENT_EXCLUSIVE,
+							(Object) eventService.get(eventId).getTitle(),
+							eventService.get(exclusiveEventId).getTitle()));
+				}
+			}
+		}
 	}
 
 	/**

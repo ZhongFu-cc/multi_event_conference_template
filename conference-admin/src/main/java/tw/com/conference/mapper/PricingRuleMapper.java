@@ -23,14 +23,18 @@ public interface PricingRuleMapper extends BaseMapper<PricingRule> {
 
 
 	/**
-	 * 查詢該活動所有的價格規則
-	 * 
+	 * 查詢該活動所有的價格規則<br>
+	 * 排序：國內 → 國外，再依會員身份(NULL 通用身份在最前)，最後依適用起始日
+	 *
 	 * @param eventId
 	 * @return
 	 */
 	default List<PricingRule> selectAllRulesByEvnetId(Long eventId) {
 		return this.selectList(new LambdaQueryWrapper<PricingRule>().eq(PricingRule::getEventId, eventId)
-				.orderByDesc(PricingRule::getMemberTypeId));
+				// domestic 字母順序在 international 之前
+				.orderByAsc(PricingRule::getNationality)
+				.orderByAsc(PricingRule::getMemberTypeId)
+				.orderByAsc(PricingRule::getDateFrom));
 
 	}
 

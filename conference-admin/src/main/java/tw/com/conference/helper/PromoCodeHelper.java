@@ -94,7 +94,7 @@ public class PromoCodeHelper {
 			totalDiscount = this.calcOrderLevelDiscount(promoCampaign, originalTotal);
 		}
 
-		// 6.折抵維持優惠碼原本的金額，只保護應付不低於 0
+		// 6.逐場型態已限制單場上限; 訂單層態的折抵維持優惠碼原本的金額，只保護應付不低於 0
 		BigDecimal finalPrice = originalTotal.subtract(totalDiscount).max(BigDecimal.ZERO);
 
 		PromoCodeResultBO result = new PromoCodeResultBO();
@@ -132,7 +132,7 @@ public class PromoCodeHelper {
 
 	/**
 	 * 逐場型態 (FREE / AMOUNT / PERCENT) 的折抵<br>
-	 * 對「適用範圍 ∩ 報名場次」的每一場各自折抵，折抵維持優惠碼原本的金額
+	 * 對「適用範圍 ∩ 報名場次」的每一場各自折抵，單場最多折到該場原價，超出的部分不會折到其他場
 	 *
 	 * @param promoCampaign
 	 * @param eventIds
@@ -162,7 +162,7 @@ public class PromoCodeHelper {
 			if (applyToAll || scope.contains(eventId)) {
 				discount = switch (promoCampaign.getDiscountType()) {
 					case FREE -> originalPrice;
-					case AMOUNT -> promoCampaign.getDiscountValue();
+					case AMOUNT -> promoCampaign.getDiscountValue().min(originalPrice);
 					case PERCENT -> originalPrice.multiply(promoCampaign.getDiscountValue())
 							.divide(HUNDRED, 0, RoundingMode.HALF_UP);
 					// 訂單層態不會走到這裡 (由 isPerEvent 分流)

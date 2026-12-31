@@ -18,6 +18,7 @@ import tw.com.conference.pojo.entity.Event;
 import tw.com.conference.pojo.entity.MemberType;
 import tw.com.conference.pojo.entity.PricingRule;
 import tw.com.conference.service.DiscountPackageItemService;
+import tw.com.conference.service.EventExclusiveGroupService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.MemberTypeService;
 import tw.com.conference.service.OrdersItemService;
@@ -34,6 +35,7 @@ public class EventPriceRuleManager {
 	private final DiscountPackageItemService discountPackageItemService;
 	private final PromoCodeEventService promoCodeEventService;
 	private final OrdersItemService ordersItemService;
+	private final EventExclusiveGroupService eventExclusiveGroupService;
 
 	/**
 	 * 構建價格表
@@ -154,6 +156,9 @@ public class EventPriceRuleManager {
 
 		// 刪除事件活動 相關的 優惠碼適用設定
 		promoCodeEventService.removeByEventId(eventId);
+
+		// 將事件活動 移出所有互斥群組
+		eventExclusiveGroupService.removeByEventId(eventId);
 
 		// 刪除事件活動 相關的 價格策略
 		pricingRuleService.removeByEventId(eventId);

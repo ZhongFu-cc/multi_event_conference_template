@@ -10,16 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
 import tw.com.conference.constants.I18nMessageKey;
@@ -33,7 +29,9 @@ import tw.com.conference.exception.EventException;
 import tw.com.conference.exception.RegistrationClosedException;
 import tw.com.conference.exception.RegistrationGroupException;
 import tw.com.conference.helper.AttendeeAdmissionHelper;
+import tw.com.conference.helper.EventCapacityHelper;
 import tw.com.conference.helper.MessageHelper;
+import tw.com.conference.helper.RegistrationLockHelper;
 import tw.com.conference.pojo.BO.AppliedDiscountBO;
 import tw.com.conference.pojo.BO.GroupMemberPriceBO;
 import tw.com.conference.pojo.DTO.JoinRegistrationGroupDTO;
@@ -44,6 +42,7 @@ import tw.com.conference.pojo.VO.GroupInvitePreviewVO;
 import tw.com.conference.pojo.VO.GroupOrderVO;
 import tw.com.conference.pojo.VO.RegistrationGroupMemberVO;
 import tw.com.conference.pojo.VO.RegistrationGroupVO;
+import tw.com.conference.pojo.entity.AttendeeEvent;
 import tw.com.conference.pojo.entity.Event;
 import tw.com.conference.pojo.entity.GroupDiscountRule;
 import tw.com.conference.pojo.entity.Member;
@@ -53,6 +52,7 @@ import tw.com.conference.pojo.entity.PricingRule;
 import tw.com.conference.pojo.entity.RegistrationGroup;
 import tw.com.conference.pojo.entity.RegistrationGroupMember;
 import tw.com.conference.service.AttendeeEventService;
+import tw.com.conference.service.EventExclusiveGroupService;
 import tw.com.conference.service.EventService;
 import tw.com.conference.service.GroupDiscountRuleService;
 import tw.com.conference.service.MemberService;
@@ -79,20 +79,17 @@ import tw.com.conference.utils.CountryUtil;
  * 5. 每位成員的價格依「鎖定當下」的會員身分與國籍計算，成員可在加入後自行更新身分<br>
  * <br>
  * 會改動團體成員或狀態的操作都以 Redisson 鎖住該團體，避免「鎖定」與「加入」同時發生；
- * 鎖在交易提交後才釋放，所以交易以 TransactionTemplate 包在鎖內。
+ * 鎖在交易提交後才釋放，所以交易包在鎖內 (見 RegistrationLockHelper)。
  */
 @Component
 @RequiredArgsConstructor
 public class RegistrationGroupManager {
 
-	private static final String GROUP_LOCK_PREFIX = "registration-group:group:";
-	private static final String MEMBER_LOCK_PREFIX = "registration-group:member:";
-	private static final long LOCK_LEASE_SECONDS = 30;
 	private static final BigDecimal HUNDRED = new BigDecimal(100);
 
 	private final MessageHelper messageHelper;
-	private final RedissonClient redissonClient;
-	private final TransactionTemplate transactionTemplate;
+	private final RegistrationLockHelper registrationLockHelper;
+	private final EventCapacityHelper eventCapacityHelper;
 	private final AttendeeAdmissionHelper attendeeAdmissionHelper;
 	private final RegistrationGroupService registrationGroupService;
 	private final RegistrationGroupMemberService registrationGroupMemberService;
@@ -105,6 +102,7 @@ public class RegistrationGroupManager {
 	private final OrdersService ordersService;
 	private final OrdersItemService ordersItemService;
 	private final SettingService settingService;
+	private final EventExclusiveGroupService eventExclusiveGroupService;
 
 	/**
 	 * 查詢某場活動啟用中的團體優惠規則 (給會員看優惠內容)
@@ -127,7 +125,8 @@ public class RegistrationGroupManager {
 
 		Event event = this.validateEventForGroup(dto.getEventId());
 
-		return this.withLocks(List.of(this.memberLockKey(leader.getMemberId(), event.getEventId())), () -> {
+		return registrationLockHelper.withLocksInTransaction(
+				List.of(registrationLockHelper.memberLockKey(leader.getMemberId())), () -> {
 
 			this.validateMemberCanJoin(leader.getMemberId(), event);
 
@@ -225,11 +224,11 @@ public class RegistrationGroupManager {
 
 		RegistrationGroup found = this.requireGroupByInviteCode(dto.getInviteCode());
 
-		// 鎖順序固定為「團體 → 會員」，與其他操作一致以避免死鎖
-		List<String> lockKeys = List.of(this.groupLockKey(found.getRegistrationGroupId()),
-				this.memberLockKey(member.getMemberId(), found.getEventId()));
+		// 鎖順序固定為「團體 → 活動 → 會員」(招募中不佔名額，這裡不需活動鎖)，與其他操作一致以避免死鎖
+		List<String> lockKeys = List.of(registrationLockHelper.groupLockKey(found.getRegistrationGroupId()),
+				registrationLockHelper.memberLockKey(member.getMemberId()));
 
-		return this.withLocks(lockKeys, () -> {
+		return registrationLockHelper.withLocksInTransaction(lockKeys, () -> {
 
 			// 取得鎖後重新讀取，確保狀態是最新的
 			RegistrationGroup registrationGroup = this.requireGroup(found.getRegistrationGroupId());
@@ -259,7 +258,7 @@ public class RegistrationGroupManager {
 	 * @param registrationGroupId
 	 */
 	public void leaveGroup(Member member, Long registrationGroupId) {
-		this.runWithLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		this.runWithLocks(List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
 			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
 			RegistrationGroupMember groupMember = this.requireMembership(registrationGroup, member.getMemberId());
@@ -283,7 +282,7 @@ public class RegistrationGroupManager {
 	 * @param memberId            要移除的成員
 	 */
 	public void removeMember(Member leader, Long registrationGroupId, Long memberId) {
-		this.runWithLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		this.runWithLocks(List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
 			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
 			this.requireLeader(registrationGroup, leader.getMemberId());
@@ -312,7 +311,8 @@ public class RegistrationGroupManager {
 	 * @return 新的邀請碼
 	 */
 	public String regenerateInviteCode(Member leader, Long registrationGroupId) {
-		return this.withLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		return registrationLockHelper.withLocksInTransaction(
+				List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
 			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
 			this.requireLeader(registrationGroup, leader.getMemberId());
@@ -329,7 +329,7 @@ public class RegistrationGroupManager {
 	 * @param registrationGroupId
 	 */
 	public void dissolveGroup(Member leader, Long registrationGroupId) {
-		this.runWithLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		this.runWithLocks(List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
 			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
 			this.requireLeader(registrationGroup, leader.getMemberId());
@@ -366,80 +366,99 @@ public class RegistrationGroupManager {
 	 * @return
 	 */
 	public GroupOrderVO lockGroup(Member leader, Long registrationGroupId) {
-		return this.withLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		return registrationLockHelper.withLocks(List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
-			// 1.校驗身分、狀態與活動
-			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
-			this.requireLeader(registrationGroup, leader.getMemberId());
-			this.requireRecruiting(registrationGroup);
-			Event event = this.validateEventForGroup(registrationGroup.getEventId());
+			// 鎖定名單才會佔名額，先鎖住活動避免超賣
+			List<String> lockKeys = new ArrayList<>(eventCapacityHelper
+					.getLockKeys(List.of(this.requireGroup(registrationGroupId).getEventId())));
 
-			// 2.計算金額; 未達人數門檻直接擋下
-			List<RegistrationGroupMember> groupMembers = registrationGroupMemberService
-					.findByGroupId(registrationGroupId);
-			GroupOrderVO groupOrder = this.calculateOrder(registrationGroup, groupMembers);
-			if (!groupOrder.getEligible()) {
-				throw new RegistrationGroupException(messageHelper.get(I18nMessageKey.Registration.Group.BELOW_MIN_COUNT,
-						groupOrder.getMinCount(), groupOrder.getMemberCount()));
-			}
+			// 會為每位成員建立報名紀錄，所以成員也要一併鎖住，避免成員同時自行報名互斥的活動
+			// 名單在持有團體鎖期間不會變動; 依 memberId 排序取鎖以避免死鎖
+			registrationGroupMemberService.findByGroupId(registrationGroupId)
+					.stream()
+					.map(RegistrationGroupMember::getMemberId)
+					.sorted()
+					.map(registrationLockHelper::memberLockKey)
+					.forEach(lockKeys::add);
 
-			boolean paidOff = groupOrder.getFinalPrice().compareTo(BigDecimal.ZERO) == 0;
-
-			// 3.建立訂單，持有者為負責人
-			AddOrderDTO addOrderDTO = new AddOrderDTO();
-			addOrderDTO.setStatus(paidOff ? OrderStatusEnum.PAYMENT_SUCCESS : OrderStatusEnum.UNPAID);
-			addOrderDTO.setMemberId(registrationGroup.getLeaderMemberId());
-			addOrderDTO.setItemsSummary(event.getTitle() + " x " + groupOrder.getMemberCount());
-			addOrderDTO.setOriginalTotalAmount(groupOrder.getOriginalTotal());
-			addOrderDTO.setTotalDiscountAmount(groupOrder.getTotalDiscount());
-			addOrderDTO.setTotalAmount(groupOrder.getFinalPrice());
-			addOrderDTO.setAppliedDiscounts(groupOrder.getAppliedDiscounts());
-			Long ordersId = ordersService.addOrder(addOrderDTO);
-
-			// 4.建立訂單細項，每位成員一筆
-			// 單價記原價，折抵記該成員分到的團體折扣，小計為該成員實付
-			for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
-				AddOrderItemDTO addOrderItemDTO = new AddOrderItemDTO();
-				addOrderItemDTO.setOrdersId(ordersId);
-				addOrderItemDTO.setEventId(event.getEventId());
-				addOrderItemDTO.setPricingRuleId(memberPrice.getPricingRuleId());
-				addOrderItemDTO.setMemberId(memberPrice.getMemberId());
-				addOrderItemDTO.setProductType(OrderConstants.PRODUCT_TYPE_EVENT);
-				addOrderItemDTO.setProductName(event.getTitle() + " - " + memberPrice.getMemberName());
-				addOrderItemDTO.setQuantity(1);
-				addOrderItemDTO.setUnitPrice(memberPrice.getOriginalPrice());
-				addOrderItemDTO.setDiscount(memberPrice.getDiscount());
-				addOrderItemDTO.setSubtotal(memberPrice.getPayableAmount());
-				ordersItemService.addOrderItem(addOrderItemDTO);
-			}
-
-			// 5.團體狀態轉換並記下訂單
-			RegistrationGroupStatusEnum nextStatus = paidOff ? RegistrationGroupStatusEnum.PAID
-					: RegistrationGroupStatusEnum.LOCKED;
-			if (!registrationGroupService.transitStatus(registrationGroupId, RegistrationGroupStatusEnum.RECRUITING,
-					nextStatus, ordersId)) {
-				throw new RegistrationGroupException(
-						messageHelper.get(I18nMessageKey.Registration.Group.STATUS_CHANGED));
-			}
-
-			// 6.為每位成員建立報名紀錄
-			Set<Long> eventIds = Set.of(event.getEventId());
-			if (paidOff) {
-				for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
-					attendeeEventService.batchCreatePaidRecords(memberPrice.getMemberId(), eventIds);
-					attendeeAdmissionHelper.admitAfterPayment(memberService.getMember(memberPrice.getMemberId()));
-				}
-			} else {
-				for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
-					attendeeEventService.batchCreateUnpaidRecords(memberPrice.getMemberId(), eventIds);
-				}
-				// 只有負責人持有未付訂單，未付款標籤只掛在負責人身上
-				attendeeAdmissionHelper.markUnpaid(registrationGroup.getLeaderMemberId());
-			}
-
-			groupOrder.setOrdersId(ordersId);
-			return groupOrder;
+			return registrationLockHelper.withLocksInTransaction(lockKeys,
+					() -> this.doLockGroup(leader, registrationGroupId));
 		});
+	}
+
+	private GroupOrderVO doLockGroup(Member leader, Long registrationGroupId) {
+
+		// 1.校驗身分、狀態與活動
+		RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
+		this.requireLeader(registrationGroup, leader.getMemberId());
+		this.requireRecruiting(registrationGroup);
+		Event event = this.validateEventForGroup(registrationGroup.getEventId());
+
+		// 2.計算金額; 未達人數門檻直接擋下
+		List<RegistrationGroupMember> groupMembers = registrationGroupMemberService
+				.findByGroupId(registrationGroupId);
+		GroupOrderVO groupOrder = this.calculateOrder(registrationGroup, groupMembers);
+		if (!groupOrder.getEligible()) {
+			throw new RegistrationGroupException(messageHelper.get(I18nMessageKey.Registration.Group.BELOW_MIN_COUNT,
+					groupOrder.getMinCount(), groupOrder.getMemberCount()));
+		}
+
+		boolean paidOff = groupOrder.getFinalPrice().compareTo(BigDecimal.ZERO) == 0;
+
+		// 3.建立訂單，持有者為負責人
+		AddOrderDTO addOrderDTO = new AddOrderDTO();
+		addOrderDTO.setStatus(paidOff ? OrderStatusEnum.PAYMENT_SUCCESS : OrderStatusEnum.UNPAID);
+		addOrderDTO.setMemberId(registrationGroup.getLeaderMemberId());
+		addOrderDTO.setItemsSummary(event.getTitle() + " x " + groupOrder.getMemberCount());
+		addOrderDTO.setOriginalTotalAmount(groupOrder.getOriginalTotal());
+		addOrderDTO.setTotalDiscountAmount(groupOrder.getTotalDiscount());
+		addOrderDTO.setTotalAmount(groupOrder.getFinalPrice());
+		addOrderDTO.setAppliedDiscounts(groupOrder.getAppliedDiscounts());
+		Long ordersId = ordersService.addOrder(addOrderDTO);
+
+		// 4.建立訂單細項，每位成員一筆
+		// 單價記原價，折抵記該成員分到的團體折扣，小計為該成員實付
+		for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
+			AddOrderItemDTO addOrderItemDTO = new AddOrderItemDTO();
+			addOrderItemDTO.setOrdersId(ordersId);
+			addOrderItemDTO.setEventId(event.getEventId());
+			addOrderItemDTO.setPricingRuleId(memberPrice.getPricingRuleId());
+			addOrderItemDTO.setMemberId(memberPrice.getMemberId());
+			addOrderItemDTO.setProductType(OrderConstants.PRODUCT_TYPE_EVENT);
+			addOrderItemDTO.setProductName(event.getTitle() + " - " + memberPrice.getMemberName());
+			addOrderItemDTO.setQuantity(1);
+			addOrderItemDTO.setUnitPrice(memberPrice.getOriginalPrice());
+			addOrderItemDTO.setDiscount(memberPrice.getDiscount());
+			addOrderItemDTO.setSubtotal(memberPrice.getPayableAmount());
+			ordersItemService.addOrderItem(addOrderItemDTO);
+		}
+
+		// 5.團體狀態轉換並記下訂單
+		RegistrationGroupStatusEnum nextStatus = paidOff ? RegistrationGroupStatusEnum.PAID
+				: RegistrationGroupStatusEnum.LOCKED;
+		if (!registrationGroupService.transitStatus(registrationGroupId, RegistrationGroupStatusEnum.RECRUITING,
+				nextStatus, ordersId)) {
+			throw new RegistrationGroupException(
+					messageHelper.get(I18nMessageKey.Registration.Group.STATUS_CHANGED));
+		}
+
+		// 6.為每位成員建立報名紀錄
+		Set<Long> eventIds = Set.of(event.getEventId());
+		if (paidOff) {
+			for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
+				attendeeEventService.batchCreatePaidRecords(memberPrice.getMemberId(), eventIds);
+				attendeeAdmissionHelper.admitAfterPayment(memberService.getMember(memberPrice.getMemberId()));
+			}
+		} else {
+			for (GroupMemberPriceBO memberPrice : groupOrder.getMemberPrices()) {
+				attendeeEventService.batchCreateUnpaidRecords(memberPrice.getMemberId(), eventIds);
+			}
+			// 只有負責人持有未付訂單，未付款標籤只掛在負責人身上
+			attendeeAdmissionHelper.markUnpaid(registrationGroup.getLeaderMemberId());
+		}
+
+		groupOrder.setOrdersId(ordersId);
+		return groupOrder;
 	}
 
 	/**
@@ -450,7 +469,7 @@ public class RegistrationGroupManager {
 	 * @param registrationGroupId
 	 */
 	public void unlockGroup(Member leader, Long registrationGroupId) {
-		this.runWithLocks(List.of(this.groupLockKey(registrationGroupId)), () -> {
+		this.runWithLocks(List.of(registrationLockHelper.groupLockKey(registrationGroupId)), () -> {
 
 			RegistrationGroup registrationGroup = this.requireGroup(registrationGroupId);
 			this.requireLeader(registrationGroup, leader.getMemberId());
@@ -489,6 +508,7 @@ public class RegistrationGroupManager {
 		// 1.重新從 DB 讀取成員資料，身分可能在加入後有變動
 		Map<Long, Member> memberById = this.loadMembers(groupMembers);
 		Map<Long, MemberType> memberTypeById = new HashMap<>();
+		Set<Long> exclusiveEventIds = eventExclusiveGroupService.findExclusiveEventIds(eventId);
 
 		// 2.逐人計算原價
 		List<GroupMemberPriceBO> memberPrices = new ArrayList<>();
@@ -500,6 +520,13 @@ public class RegistrationGroupManager {
 				throw new RegistrationGroupException(messageHelper.get(
 						I18nMessageKey.Registration.Group.MEMBER_ALREADY_REGISTERED, (Object) this.displayName(member)));
 			}
+
+			// 加入後才報名互斥活動的成員也要先移除
+			this.findRegisteredEventId(member.getMemberId(), exclusiveEventIds).ifPresent(exclusiveEventId -> {
+				throw new RegistrationGroupException(messageHelper.get(
+						I18nMessageKey.Registration.Group.MEMBER_EXCLUSIVE_EVENT, (Object) this.displayName(member),
+						eventService.get(exclusiveEventId).getTitle()));
+			});
 
 			// 待審核的成員身分未定，團體金額也無法確定
 			if (MemberReviewStatusEnum.PENDING.equals(member.getReviewStatus())) {
@@ -523,6 +550,9 @@ public class RegistrationGroupManager {
 		BigDecimal originalTotal = memberPrices.stream()
 				.map(GroupMemberPriceBO::getOriginalPrice)
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
+
+		// 剩餘名額需足夠整團報名
+		eventCapacityHelper.requireCapacity(eventId, memberPrices.size());
 
 		// 3.依人數找出可套用的規則與下一階
 		int memberCount = memberPrices.size();
@@ -683,7 +713,7 @@ public class RegistrationGroupManager {
 	}
 
 	/**
-	 * 校驗會員可加入此活動的團體：尚未報名此活動、也不在此活動的其他團體
+	 * 校驗會員可加入此活動的團體：尚未報名此活動、也不在此活動的其他團體，且沒有報名或加入互斥活動
 	 *
 	 * @param memberId
 	 * @param event
@@ -698,6 +728,40 @@ public class RegistrationGroupManager {
 		if (registrationGroupMemberService.isInGroupForEvent(memberId, event.getEventId())) {
 			throw new RegistrationGroupException(messageHelper.get(I18nMessageKey.Registration.Group.IN_OTHER_GROUP));
 		}
+
+		// 互斥活動只能擇一：已報名、或已加入該活動的團體 (招募中尚未產生報名紀錄) 都不可再加入
+		Set<Long> exclusiveEventIds = eventExclusiveGroupService.findExclusiveEventIds(event.getEventId());
+
+		this.findRegisteredEventId(memberId, exclusiveEventIds).ifPresent(exclusiveEventId -> {
+			throw new EventException(messageHelper.get(I18nMessageKey.Registration.EVENT_EXCLUSIVE,
+					(Object) event.getTitle(), eventService.get(exclusiveEventId).getTitle()));
+		});
+
+		for (Long exclusiveEventId : exclusiveEventIds) {
+			if (registrationGroupMemberService.isInGroupForEvent(memberId, exclusiveEventId)) {
+				throw new RegistrationGroupException(
+						messageHelper.get(I18nMessageKey.Registration.Group.EXCLUSIVE_EVENT_IN_OTHER_GROUP,
+								(Object) event.getTitle(), eventService.get(exclusiveEventId).getTitle()));
+			}
+		}
+	}
+
+	/**
+	 * 在指定活動中，找出會員已報名的其中一個 (含未付款)
+	 *
+	 * @param memberId
+	 * @param eventIds
+	 * @return
+	 */
+	private Optional<Long> findRegisteredEventId(Long memberId, Set<Long> eventIds) {
+		if (eventIds.isEmpty()) {
+			return Optional.empty();
+		}
+		return attendeeEventService.findByMemberId(memberId)
+				.stream()
+				.map(AttendeeEvent::getEventId)
+				.filter(eventIds::contains)
+				.findFirst();
 	}
 
 	private RegistrationGroup requireGroup(Long registrationGroupId) {
@@ -780,42 +844,8 @@ public class RegistrationGroupManager {
 		return StringUtils.left(groupName, 255);
 	}
 
-	private String groupLockKey(Long registrationGroupId) {
-		return GROUP_LOCK_PREFIX + registrationGroupId;
-	}
-
-	private String memberLockKey(Long memberId, Long eventId) {
-		return MEMBER_LOCK_PREFIX + memberId + ":" + eventId;
-	}
-
-	/**
-	 * 依序取得分散鎖後，在交易內執行; 交易提交後才釋放鎖
-	 *
-	 * @param lockKeys 依固定順序 (團體 → 會員) 傳入，避免死鎖
-	 * @param action
-	 * @return
-	 */
-	private <T> T withLocks(List<String> lockKeys, Supplier<T> action) {
-		List<RLock> acquired = new ArrayList<>();
-		try {
-			for (String lockKey : lockKeys) {
-				RLock lock = redissonClient.getLock(lockKey);
-				lock.lock(LOCK_LEASE_SECONDS, TimeUnit.SECONDS);
-				acquired.add(lock);
-			}
-			return transactionTemplate.execute(status -> action.get());
-		} finally {
-			for (int i = acquired.size() - 1; i >= 0; i--) {
-				RLock lock = acquired.get(i);
-				if (lock.isHeldByCurrentThread()) {
-					lock.unlock();
-				}
-			}
-		}
-	}
-
 	private void runWithLocks(List<String> lockKeys, Runnable action) {
-		this.withLocks(lockKeys, () -> {
+		registrationLockHelper.withLocksInTransaction(lockKeys, () -> {
 			action.run();
 			return null;
 		});

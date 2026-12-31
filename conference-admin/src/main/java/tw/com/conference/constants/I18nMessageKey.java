@@ -19,6 +19,9 @@ public class I18nMessageKey {
 	public static final class Registration {
 		public static final String CLOSED = "registration.closed";
 		public static final String EVENT_ALREADY_REGISTERED = "registration.event-already-registered";
+		public static final String EVENT_EXCLUSIVE = "registration.event-exclusive";
+		public static final String EVENT_FULL = "registration.event-full";
+		public static final String EVENT_CAPACITY_INSUFFICIENT = "registration.event-capacity-insufficient";
 		public static final String PENDING_REVIEW = "registration.pending-review";
 		
 		// 團體註冊
@@ -39,6 +42,8 @@ public class I18nMessageKey {
 			public static final String LEADER_CANNOT_LEAVE = "registration.group.leader-cannot-leave";
 			public static final String BELOW_MIN_COUNT = "registration.group.below-min-count";
 			public static final String MEMBER_ALREADY_REGISTERED = "registration.group.member-already-registered";
+			public static final String EXCLUSIVE_EVENT_IN_OTHER_GROUP = "registration.group.exclusive-event-in-other-group";
+			public static final String MEMBER_EXCLUSIVE_EVENT = "registration.group.member-exclusive-event";
 			public static final String MEMBER_PENDING_REVIEW = "registration.group.member-pending-review";
 			public static final String STATUS_CHANGED = "registration.group.status-changed";
 		}
